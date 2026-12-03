@@ -19,13 +19,14 @@ class Router:
         def inner(func: Callable[..., Response]) -> Callable[..., Response]:
 
             @wraps(func)
-            def wrapper(*args, **kwargs) -> Response:
+            def wrapper(*args: tuple, **kwargs: dict) -> Response:
                 arguments: dict[str, typing.Any] = {}
                 signature = inspect.signature(func)
                 for param in signature.parameters.values():
                     if (
                         self._is_user_input_param(param.annotation)
                         and "user_input" in kwargs
+                        and type(kwargs["user_input"]) == str
                     ):
                         arguments[param.name] = UserInput(data=kwargs["user_input"])
 
