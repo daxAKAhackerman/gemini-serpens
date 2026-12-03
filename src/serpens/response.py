@@ -9,11 +9,29 @@ class Response(Protocol):
     def assemble(self) -> bytes: ...
 
 
+class InputStatusCode(IntEnum):
+    BASIC_INPUT = 10
+    SENSITIVE_INPUT = 11
+
+
 class SuccessStatusCode(IntEnum):
-    GENERAL = 20
+    SUCCESS = 20
 
 
-class PermfailStatusCode(IntEnum):
+class RedirectionStatusCode(IntEnum):
+    TEMPORARY_REDIRECTION = 30
+    PERMANENT_REDIRECTION = 31
+
+
+class TemporaryFailureStatusCode(IntEnum):
+    UNSPECIFIED = 40
+    SERVER_UNAVAILABLE = 41
+    CGI_ERROR = 42
+    PROXY_ERROR = 43
+    SLOW_DOWN = 44
+
+
+class PermanentFailureStatusCode(IntEnum):
     GENERAL = 50
     NOT_FOUND = 51
     GONE = 52
@@ -21,9 +39,36 @@ class PermfailStatusCode(IntEnum):
     BAD_REQUEST = 59
 
 
+class ClientCertificateStatusCode(IntEnum):
+    REQUIRED = 60
+    NOT_AUTHORIZED = 61
+    NOT_VALID = 62
+
+
 @dataclass
-class PermfailResponse:
-    code: PermfailStatusCode = PermfailStatusCode.GENERAL
+class InputResponse:
+    prompt: str
+    code: InputStatusCode = InputStatusCode.BASIC_INPUT
+
+    def assemble(self) -> bytes:
+        response = str(self.code) + " " + self.prompt + "\r\n"
+        return response.encode()
+
+
+@dataclass
+class SuccessResponse:
+    body: str
+    code: SuccessStatusCode = SuccessStatusCode.SUCCESS
+    mimetype: str = DEFAULT_MIMETYPE
+
+    def assemble(self) -> bytes:
+        response = str(self.code) + " " + self.mimetype + "\r\n" + self.body
+        return response.encode()
+
+
+@dataclass
+class PermanentFailureResponse:
+    code: PermanentFailureStatusCode = PermanentFailureStatusCode.GENERAL
     error_msg: str | None = None
 
     def assemble(self) -> bytes:
@@ -32,15 +77,4 @@ class PermfailResponse:
             response += f" {self.error_msg}"
 
         response += "\r\n"
-        return response.encode()
-
-
-@dataclass
-class SuccessResponse:
-    body: str
-    code: SuccessStatusCode = SuccessStatusCode.GENERAL
-    mimetype: str = DEFAULT_MIMETYPE
-
-    def assemble(self) -> bytes:
-        response = str(self.code) + " " + self.mimetype + "\r\n" + self.body
         return response.encode()

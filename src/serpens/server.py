@@ -3,7 +3,11 @@ import ssl
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
-from serpens.response import PermfailResponse, PermfailStatusCode, Response
+from serpens.response import (
+    PermanentFailureResponse,
+    PermanentFailureStatusCode,
+    Response,
+)
 from serpens.route import Router
 
 
@@ -39,10 +43,22 @@ class SerpensServer:
                 url = urlsplit(data.decode().strip())
                 path = url.path.strip("/")
 
-                response = self.registry.get(
-                    path,
-                    lambda: PermfailResponse(code=PermfailStatusCode.NOT_FOUND),
-                )()
+                arguments: dict[str, str] = {}
+                if url.query:
+                    arguments["user_input"] = url.query
+
+                try:
+                    response = self.registry.get(
+                        path,
+                        lambda: PermanentFailureResponse(
+                            code=PermanentFailureStatusCode.NOT_FOUND
+                        ),
+                    )(**arguments)
+                except TypeError:
+                    response = PermanentFailureResponse(
+                        code=PermanentFailureStatusCode.BAD_REQUEST,
+                        error_msg="The resource was expecting something that the client did not send.",
+                    )
                 connstream.sendall(response.assemble())
             finally:
                 connstream.shutdown(socket.SHUT_RDWR)
