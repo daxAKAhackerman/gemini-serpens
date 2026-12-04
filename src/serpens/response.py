@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import Protocol
+from urllib.parse import urlsplit
 
 DEFAULT_MIMETYPE = "text/gemini"
 
@@ -77,4 +78,21 @@ class PermanentFailureResponse:
             response += f" {self.error_msg}"
 
         response += "\r\n"
+        return response.encode()
+
+
+class RedirectionResponse:
+    uri_reference: str
+    code: RedirectionStatusCode = RedirectionStatusCode.TEMPORARY_REDIRECTION
+
+    def __init__(
+        self,
+        uri_reference: str,
+        code: RedirectionStatusCode = RedirectionStatusCode.TEMPORARY_REDIRECTION,
+    ) -> None:
+        self.code = code
+        self.uri_reference = urlsplit(uri_reference)._replace(query="").geturl()
+
+    def assemble(self) -> bytes:
+        response = str(self.code) + " " + self.uri_reference + "\r\n"
         return response.encode()
