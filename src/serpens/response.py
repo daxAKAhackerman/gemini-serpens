@@ -67,20 +67,6 @@ class SuccessResponse:
         return response.encode()
 
 
-@dataclass
-class PermanentFailureResponse:
-    code: PermanentFailureStatusCode = PermanentFailureStatusCode.GENERAL
-    error_msg: str | None = None
-
-    def assemble(self) -> bytes:
-        response = str(self.code)
-        if self.error_msg:
-            response += f" {self.error_msg}"
-
-        response += "\r\n"
-        return response.encode()
-
-
 class RedirectionResponse:
     uri_reference: str
     code: RedirectionStatusCode = RedirectionStatusCode.TEMPORARY_REDIRECTION
@@ -95,4 +81,32 @@ class RedirectionResponse:
 
     def assemble(self) -> bytes:
         response = str(self.code) + " " + self.uri_reference + "\r\n"
+        return response.encode()
+
+
+@dataclass
+class TemporaryFailureResponse:
+    code: TemporaryFailureStatusCode = TemporaryFailureStatusCode.UNSPECIFIED
+    error_msg: str | None = None
+
+    def assemble(self) -> bytes:
+        response = str(self.code)
+        if self.error_msg:
+            response += f" {self.error_msg}"
+
+        response += "\r\n"
+        return response.encode()
+
+
+@dataclass
+class PermanentFailureResponse:
+    code: PermanentFailureStatusCode = PermanentFailureStatusCode.GENERAL
+    error_msg: str | None = None
+
+    def assemble(self) -> bytes:
+        response = str(self.code)
+        if self.error_msg:
+            response += f" {self.error_msg}"
+
+        response += "\r\n"
         return response.encode()
