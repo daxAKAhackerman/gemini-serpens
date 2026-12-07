@@ -63,16 +63,18 @@ class SerpensServer:
                 conn, _addr = tls_sock.accept()
                 try:
                     conn.do_handshake()
+                    client_tls_cert = conn.get_peer_certificate()
 
-                    if self.certificate_is_valid is False:
+                    if (
+                        client_tls_cert is not None
+                        and self.certificate_is_valid is False
+                    ):
                         conn.sendall(
                             ClientCertificateResponse(
                                 code=ClientCertificateStatusCode.NOT_VALID
                             ).assemble()
                         )
                         continue
-
-                    client_tls_cert = conn.get_peer_certificate()
 
                     data = conn.recv(1024)
 

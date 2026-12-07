@@ -1,7 +1,13 @@
 from datetime import UTC, datetime
+from enum import StrEnum, auto
 from urllib.parse import unquote_plus
 
 from OpenSSL import crypto
+
+
+class HashingAlgorithm(StrEnum):
+    SHA256 = auto()
+    SHA512 = auto()
 
 
 class UserInput:
@@ -17,7 +23,6 @@ class SensitiveUserInput(UserInput):
 
 class ClientTLSCertificate:
     certificate: crypto.X509
-    fingerprint: str
     signature_algorithm: str
     common_name: str | None = None
     not_after: datetime | None = None
@@ -30,9 +35,6 @@ class ClientTLSCertificate:
 
     def __init__(self, certificate: crypto.X509) -> None:
         self.certificate = certificate
-        self.fingerprint = (
-            certificate.digest("sha256").decode().lower().replace(":", "")
-        )
         self.signature_algorithm = certificate.get_signature_algorithm().decode()
 
         domain_parts: list[str] = []
@@ -63,3 +65,6 @@ class ClientTLSCertificate:
             self.not_before = datetime.strptime(
                 not_before.decode(), "%Y%m%d%H%M%SZ"
             ).replace(tzinfo=UTC)
+
+    def get_fingerprint(self, algorithm: HashingAlgorithm) -> str:
+        return self.certificate.digest(algorithm).decode().lower().replace(":", "")
