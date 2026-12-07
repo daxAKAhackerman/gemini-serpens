@@ -10,3 +10,6 @@ wheels/
 .venv
 
 test/
+*.key
+*.crt
+*.pem
