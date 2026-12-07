@@ -3,8 +3,15 @@ import typing
 from collections.abc import Callable
 from functools import wraps
 
-from serpens.request import UserInput
-from serpens.response import Response
+from OpenSSL import crypto
+
+from serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
+from serpens.response import (
+    ClientCertificateResponse,
+    InputResponse,
+    InputStatusCode,
+    Response,
+)
 
 
 class Router:
@@ -23,12 +30,60 @@ class Router:
                 arguments: dict[str, typing.Any] = {}
                 signature = inspect.signature(func)
                 for param in signature.parameters.values():
+                    # Handle received user input parameter
                     if (
-                        self._is_user_input_param(param.annotation)
+                        self._param_is_of_type(
+                            param.annotation, (UserInput, SensitiveUserInput)
+                        )
                         and "user_input" in kwargs
                         and type(kwargs["user_input"]) == str
                     ):
-                        arguments[param.name] = UserInput(data=kwargs["user_input"])
+                        InputClass = (
+                            UserInput
+                            if self._param_is_of_type(param.annotation, (UserInput,))
+                            else SensitiveUserInput
+                        )
+                        arguments[param.name] = InputClass(data=kwargs["user_input"])
+
+                    # Handle missing required user input parameter
+                    elif (
+                        self._param_is_of_required_type(
+                            param.annotation, (UserInput, SensitiveUserInput)
+                        )
+                        and "user_input" not in kwargs
+                    ):
+                        prompt = (
+                            param.annotation.__metadata__[0]
+                            if typing.get_origin(param.annotation) == typing.Annotated
+                            else "User input requested"
+                        )
+                        return InputResponse(
+                            code=InputStatusCode.BASIC_INPUT
+                            if self._param_is_of_type(param.annotation, (UserInput,))
+                            else InputStatusCode.SENSITIVE_INPUT,
+                            prompt=prompt,
+                        )
+
+                    # Handle received client TLS certificate
+                    if (
+                        self._param_is_of_type(
+                            param.annotation, (ClientTLSCertificate,)
+                        )
+                        and "client_tls_certificate" in kwargs
+                        and type(kwargs["client_tls_certificate"]) == crypto.X509
+                    ):
+                        arguments[param.name] = ClientTLSCertificate(
+                            certificate=kwargs["client_tls_certificate"]
+                        )
+
+                    # Handle missing required client TLS certificate
+                    elif (
+                        self._param_is_of_required_type(
+                            param.annotation, (ClientTLSCertificate,)
+                        )
+                        and "client_tls_certificate" not in kwargs
+                    ):
+                        return ClientCertificateResponse()
 
                 return func(**arguments)
 
@@ -38,11 +93,33 @@ class Router:
 
         return inner
 
-    @staticmethod
-    def _is_user_input_param(annotation: typing.Any):
-        if annotation == UserInput:
+    @classmethod
+    def _param_is_of_required_type(
+        cls, annotation: typing.Any, match_class: tuple[type, ...]
+    ):
+        if annotation in match_class:
             return True
-        elif type(annotation) == typing.Union:
-            return any(t == UserInput for t in typing.get_args(annotation))
+
+        if typing.get_origin(annotation) == typing.Annotated:
+            for match in match_class:
+                if match == typing.get_args(annotation)[0]:
+                    return True
 
         return False
+
+    @classmethod
+    def _param_is_of_optional_type(
+        cls, annotation: typing.Any, match_class: tuple[type, ...]
+    ):
+        if typing.get_origin(annotation) == typing.Union:
+            for match in match_class:
+                if any(t == match for t in typing.get_args(annotation)):
+                    return True
+
+        return False
+
+    @classmethod
+    def _param_is_of_type(cls, annotation: typing.Any, match_class: tuple[type, ...]):
+        return cls._param_is_of_required_type(
+            annotation, match_class
+        ) or cls._param_is_of_optional_type(annotation, match_class)

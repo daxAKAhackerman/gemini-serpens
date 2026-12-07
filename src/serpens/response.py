@@ -110,3 +110,17 @@ class PermanentFailureResponse:
 
         response += "\r\n"
         return response.encode()
+
+
+@dataclass
+class ClientCertificateResponse:
+    code: ClientCertificateStatusCode = ClientCertificateStatusCode.REQUIRED
+    error_msg: str | None = None
+
+    def assemble(self) -> bytes:
+        response = str(self.code)
+        if self.error_msg:
+            response += f" {self.error_msg}"
+
+        response += "\r\n"
+        return response.encode()
