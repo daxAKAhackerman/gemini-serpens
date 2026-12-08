@@ -8,6 +8,7 @@ from OpenSSL import SSL, crypto
 from serpens.response import (
     ClientCertificateResponse,
     ClientCertificateStatusCode,
+    GeminiException,
     PermanentFailureResponse,
     PermanentFailureStatusCode,
     Response,
@@ -92,7 +93,10 @@ class SerpensServer:
                             code=PermanentFailureStatusCode.NOT_FOUND
                         )
                     else:
-                        response = self.registry[path](**arguments)
+                        try:
+                            response = self.registry[path](**arguments)
+                        except GeminiException as e:
+                            response = e.response
 
                     conn.sendall(response.assemble())
                 finally:

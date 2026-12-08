@@ -124,3 +124,24 @@ class ClientCertificateResponse:
 
         response += "\r\n"
         return response.encode()
+
+
+class GeminiException(Exception):
+    code: PermanentFailureStatusCode = PermanentFailureStatusCode.GENERAL
+    error_msg: str | None = None
+
+    def __init__(
+        self,
+        code: PermanentFailureStatusCode = PermanentFailureStatusCode.GENERAL,
+        error_msg: str | None = None,
+        *args: tuple,
+        **kwargs: dict,
+    ) -> None:
+        self.code = code
+        self.error_msg = error_msg
+
+        super().__init__(*args, **kwargs)
+
+    @property
+    def response(self) -> PermanentFailureResponse:
+        return PermanentFailureResponse(code=self.code, error_msg=self.error_msg)
