@@ -1,4 +1,5 @@
 import inspect
+import mimetypes
 import typing
 from collections.abc import Callable
 from functools import wraps
@@ -7,10 +8,12 @@ from OpenSSL import crypto
 
 from serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
 from serpens.response import (
+    DEFAULT_MIMETYPE,
     ClientCertificateResponse,
     InputResponse,
     InputStatusCode,
     Response,
+    SuccessResponse,
 )
 
 
@@ -19,6 +22,16 @@ class Router:
 
     def __init__(self) -> None:
         self.registry = {}
+
+    def add_static_file(self, route: str, file_path: str) -> None:
+        def return_static_file() -> SuccessResponse:
+            mimetype = mimetypes.guess_file_type(file_path)
+            with open(file_path, "r") as f:
+                return SuccessResponse(
+                    body=f.read(), mimetype=mimetype[0] or DEFAULT_MIMETYPE
+                )
+
+        self.registry[route.strip("/")] = return_static_file
 
     def add(
         self, route: str
