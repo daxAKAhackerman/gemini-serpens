@@ -1,0 +1,133 @@
+from typing import Annotated
+
+from serpens.request import ClientTLSCertificate, HashingAlgorithm, UserInput
+from serpens.response import (
+    ClientCertificateResponse,
+    ClientCertificateStatusCode,
+    GeminiException,
+    InputResponse,
+    InputStatusCode,
+    PermanentFailureResponse,
+    PermanentFailureStatusCode,
+    RedirectionResponse,
+    RedirectionStatusCode,
+    SuccessResponse,
+    SuccessStatusCode,
+    TemporaryFailureResponse,
+    TemporaryFailureStatusCode,
+)
+from serpens.route import Router
+from serpens.server import SerpensServer
+
+# Create the server instance
+serpens_server = SerpensServer()
+
+# Then create a router
+router = Router()
+
+# Add your endpoints
+
+
+# The parameter passed to "add" defines the URL path
+# This is the simplest example, returning a static body
+# A success response has a default code of 20 and a mimetype of text/gemini, and body is mandatory
+@router.add("success-example")
+def success_example_1():
+    return SuccessResponse(
+        body="# Hello from Gemini!",
+        code=SuccessStatusCode.SUCCESS,
+        mimetype="text/gemini",
+    )
+
+
+# An input response has a default code of 10, and prompt is mandatory
+@router.add("input-example")
+def input_example_1():
+    return InputResponse(prompt="Give me data", code=InputStatusCode.BASIC_INPUT)
+
+
+# A redirection response has a default code of 30, and uri_reference is mandatory
+# As per spec, URI can be absolute or relative, and parameters are stripped
+@router.add("redirection-example")
+def redirection_example1():
+    return RedirectionResponse(
+        uri_reference="/some/path", code=RedirectionStatusCode.TEMPORARY_REDIRECTION
+    )
+
+
+# A temporary failure response has a default code of 40, and error_msg is optional
+@router.add("temp-failure-example")
+def temp_failure_example1():
+    return TemporaryFailureResponse(
+        code=TemporaryFailureStatusCode.UNSPECIFIED, error_msg="ohno"
+    )
+
+
+# A permanent failure response has a default code of 50, and error_msg is optional
+@router.add("perm-failure-example")
+def perm_failure_example1():
+    return PermanentFailureResponse(
+        code=PermanentFailureStatusCode.GENERAL, error_msg="ohno"
+    )
+
+
+# A client certificate response has a default code of 60, and error_msg is optional
+@router.add("client-cert-example")
+def client_cert_example1():
+    return ClientCertificateResponse(
+        code=ClientCertificateStatusCode.REQUIRED, error_msg="ohno"
+    )
+
+
+# Accessing user input can be done by adding a parameter typed with "UserInput"
+# Making it required will send an InputResponse if it is missing
+# You can use the bare type to use a generic prompt, or an annotated type to customize the prompt
+@router.add("input-required")
+def input_response_example2(my_input: Annotated[UserInput, "My cool custom prompt"]):
+    return SuccessResponse(body=f"my_input is defined for sure: {my_input.data}")
+
+
+# Making it optional will not prompt the user when missing
+@router.add("input-optional")
+def input_response_example3(my_input: UserInput | None = None):
+    if not my_input:
+        return InputResponse(prompt="Input was missing, please provide")
+    return SuccessResponse(body=f"Thanks for the input: {my_input.data}")
+
+
+# Client certificates work the same way. Simply add parameter typed with "ClientTLSCertificate"
+# Making it required will send a ClientCertificateResponse if it is missing, and making it optinal will not
+# The raw X509 object can be accessed using the .certificate property, but you can also use the
+# few convenience attributes and methods if you want
+@router.add("client-cert-required")
+def client_cert_example2(my_cert: ClientTLSCertificate):
+    cert_info = [
+        my_cert.common_name,
+        str(my_cert.not_after),
+        str(my_cert.not_before),
+        my_cert.signature_algorithm,
+        my_cert.email_address,
+        my_cert.user_id,
+        my_cert.domain,
+        my_cert.organization,
+        my_cert.country,
+        my_cert.get_fingerprint(HashingAlgorithm.SHA512),
+    ]
+    cert_info = [i for i in cert_info if i]
+
+    return SuccessResponse("\r\n".join(cert_info))
+
+
+# Raising a GeminiException is another way to return a permanent failure response
+# As with the response class, parameters are optional
+# This is handy for returning errors without having to bubble up a return code yourself
+@router.add("raising-exception")
+def perm_failure_example2():
+    raise GeminiException(code=PermanentFailureStatusCode.GENERAL, error_msg="ohno")
+
+
+# Mount the router to the app. "path" is optional
+serpens_server.mount(router, path="mount_those_endpoints_here")
+
+# Run the server!
+serpens_server.run()
