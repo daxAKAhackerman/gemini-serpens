@@ -95,7 +95,7 @@ def input_response_example3(my_input: UserInput | None = None):
     return SuccessResponse(body=f"Thanks for the input: {my_input.data}")
 
 
-# Client certificates work the same way. Simply add parameter typed with "ClientTLSCertificate"
+# Client certificates work the same way. Simply add a parameter typed with "ClientTLSCertificate"
 # Making it required will send a ClientCertificateResponse if it is missing, and making it optinal will not
 # The raw X509 object can be accessed using the .certificate property, but you can also use the
 # few convenience attributes and methods if you want
@@ -124,6 +124,12 @@ def client_cert_example2(my_cert: ClientTLSCertificate):
 @router.add("raising-exception")
 def perm_failure_example2():
     raise GeminiException(code=PermanentFailureStatusCode.GENERAL, error_msg="ohno")
+
+
+# Single static files can be returned using the "add_static_file" method
+# If the mimetype is not specified, it will be infered from the extension
+# If it still cannot be determined, it will fallback to text/gemini
+router.add_static_file("static-file", "my_file.gmi", mimetype="text/gemini; lang=en")
 
 
 # Mount the router to the app. "path" is optional

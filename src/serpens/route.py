@@ -23,12 +23,16 @@ class Router:
     def __init__(self) -> None:
         self.registry = {}
 
-    def add_static_file(self, route: str, file_path: str) -> None:
+    def add_static_file(
+        self, route: str, file_path: str, mimetype: str | None = None
+    ) -> None:
         def return_static_file() -> SuccessResponse:
-            mimetype = mimetypes.guess_file_type(file_path)
             with open(file_path, "r") as f:
                 return SuccessResponse(
-                    body=f.read(), mimetype=mimetype[0] or DEFAULT_MIMETYPE
+                    body=f.read(),
+                    mimetype=mimetype
+                    or mimetypes.guess_file_type(file_path)[0]
+                    or DEFAULT_MIMETYPE,
                 )
 
         self.registry[route.strip("/")] = return_static_file

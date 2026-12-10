@@ -1,0 +1,3 @@
+# Hello from Gemini!
+
+This is a pretty cool static file. 
