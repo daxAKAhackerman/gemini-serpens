@@ -1,5 +1,6 @@
 import inspect
 import mimetypes
+import pathlib
 import typing
 from collections.abc import Callable
 from functools import wraps
@@ -12,6 +13,8 @@ from serpens.response import (
     ClientCertificateResponse,
     InputResponse,
     InputStatusCode,
+    PermanentFailureResponse,
+    PermanentFailureStatusCode,
     Response,
     SuccessResponse,
 )
@@ -26,7 +29,7 @@ class Router:
     def add_static_file(
         self, route: str, file_path: str, mimetype: str | None = None
     ) -> None:
-        def return_static_file() -> SuccessResponse:
+        def return_static_file(*args: tuple, **kwargs: dict) -> SuccessResponse:
             with open(file_path, "r") as f:
                 return SuccessResponse(
                     body=f.read(),
@@ -35,7 +38,40 @@ class Router:
                     or DEFAULT_MIMETYPE,
                 )
 
-        self.registry[route.strip("/")] = return_static_file
+        self.registry[route.strip("/*")] = return_static_file
+
+    def add_static_directory(self, route: str, dir_path: str) -> None:
+        base_dir = pathlib.Path(dir_path).resolve()
+
+        def return_static_file(
+            *args: tuple, **kwargs: dict
+        ) -> PermanentFailureResponse | SuccessResponse:
+            if (
+                "path" not in kwargs
+                or not kwargs["path"]
+                or "\x00" in kwargs["path"]
+                or not isinstance(kwargs["path"], str)
+            ):
+                return PermanentFailureResponse()
+
+            file_path = (base_dir / kwargs["path"]).resolve()
+
+            if not file_path.is_relative_to(base_dir) or file_path == base_dir:
+                return PermanentFailureResponse()
+
+            if not file_path.is_file():
+                return PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.NOT_FOUND
+                )
+
+            with open(file_path, "r") as f:
+                return SuccessResponse(
+                    body=f.read(),
+                    mimetype=mimetypes.guess_file_type(file_path)[0]
+                    or DEFAULT_MIMETYPE,
+                )
+
+        self.registry[route.strip("/*") + "/*"] = return_static_file
 
     def add(
         self, route: str
@@ -104,7 +140,7 @@ class Router:
 
                 return func(**arguments)
 
-            self.registry[route.strip("/")] = wrapper
+            self.registry[route.strip("/*")] = wrapper
 
             return wrapper
 

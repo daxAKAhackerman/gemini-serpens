@@ -129,8 +129,14 @@ def perm_failure_example2():
 # Single static files can be returned using the "add_static_file" method
 # If the mimetype is not specified, it will be infered from the extension
 # If it still cannot be determined, it will fallback to text/gemini
-router.add_static_file("static-file", "my_file.gmi", mimetype="text/gemini; lang=en")
+router.add_static_file(
+    "static-file", file_path="my_file.gmi", mimetype="text/gemini; lang=en"
+)
 
+# Static files can be served from a static directory using the "add_static_directory" medhod
+# However, if you plan to make a "static only" capsule using exclusively this method, I would
+# recommend instead to look for a framework that is optimized for serving static content
+router.add_static_directory("static-directory", dir_path="folder")
 
 # Mount the router to the app. "path" is optional
 serpens_server.mount(router, path="mount_those_endpoints_here")

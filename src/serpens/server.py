@@ -19,6 +19,7 @@ from serpens.route import Router
 class SerpensServer:
     context: SSL.Context
     registry: dict[str, Callable[..., Response]]
+    directory_routes: set[str]
     certificate_is_valid: bool = False
 
     def __init__(self) -> None:
@@ -28,6 +29,7 @@ class SerpensServer:
         self.context.set_verify(SSL.VERIFY_PEER, self._callback_func)
         self.context.set_min_proto_version(SSL.TLS1_2_VERSION)
         self.registry = {}
+        self.directory_routes = set()
 
     def _callback_func(
         self,
@@ -53,6 +55,8 @@ class SerpensServer:
                 self.registry[route] = func
 
     def run(self) -> None:
+        self.directory_routes = {i for i in self.registry if i.endswith("/*")}
+
         bindsocket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         bindsocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         bindsocket.bind(("127.0.0.1", 1965))
@@ -88,15 +92,21 @@ class SerpensServer:
                     if client_tls_cert is not None:
                         arguments["client_tls_certificate"] = client_tls_cert
 
-                    if path not in self.registry:
-                        response = PermanentFailureResponse(
-                            code=PermanentFailureStatusCode.NOT_FOUND
-                        )
-                    else:
+                    response = PermanentFailureResponse(
+                        code=PermanentFailureStatusCode.NOT_FOUND
+                    )
+
+                    if path in self.registry:
                         try:
                             response = self.registry[path](**arguments)
                         except GeminiException as e:
                             response = e.response
+                    else:
+                        for directory_route in self.directory_routes:
+                            if path.startswith(directory_route.rstrip("/*")):
+                                response = self.registry[directory_route](
+                                    path=path.replace(directory_route.rstrip("*"), "")
+                                )
 
                     conn.sendall(response.assemble())
                 finally:
