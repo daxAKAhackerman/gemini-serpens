@@ -20,7 +20,11 @@ from serpens.route import Router
 from serpens.server import SerpensServer
 
 # Create the server instance
-serpens_server = SerpensServer()
+# certificate_path and key_path default to serpens.crt and serpens.key, relative to this file
+# IP defaults to 127.0.0.1 and port to 1965
+serpens_server = SerpensServer(
+    certificate_path="example.crt", key_path="example.key", ip="0.0.0.0", port=1965
+)
 
 # Then create a router
 router = Router()
@@ -139,7 +143,7 @@ router.add_static_file(
 router.add_static_directory("static-directory", dir_path="folder")
 
 # Mount the router to the app. "path" is optional
-serpens_server.mount(router, path="mount_those_endpoints_here")
+serpens_server.mount(router, path="prefix")
 
 # Run the server!
 serpens_server.run()

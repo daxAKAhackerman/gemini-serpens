@@ -69,7 +69,7 @@ class SuccessResponse:
 
 class RedirectionResponse:
     uri_reference: str
-    code: RedirectionStatusCode = RedirectionStatusCode.TEMPORARY_REDIRECTION
+    code: RedirectionStatusCode
 
     def __init__(
         self,
@@ -127,7 +127,7 @@ class ClientCertificateResponse:
 
 
 class GeminiException(Exception):
-    code: PermanentFailureStatusCode = PermanentFailureStatusCode.GENERAL
+    code: PermanentFailureStatusCode
     error_msg: str | None = None
 
     def __init__(

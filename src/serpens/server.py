@@ -1,4 +1,5 @@
 import socket
+import sys
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
@@ -20,12 +21,30 @@ class SerpensServer:
     context: SSL.Context
     registry: dict[str, Callable[..., Response]]
     directory_routes: set[str]
+    ip: str
+    port: int
     certificate_is_valid: bool = False
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        ip: str = "127.0.0.1",
+        port: int = 1965,
+        certificate_path: str = "serpens.crt",
+        key_path: str = "serpens.key",
+    ) -> None:
+        self.ip = ip
+        self.port = int(port)
         self.context = SSL.Context(SSL.TLS_SERVER_METHOD)
-        self.context.use_certificate_file("example.crt")
-        self.context.use_privatekey_file("example.key")
+        try:
+            self.context.use_certificate_file(certificate_path)
+        except SSL.Error:
+            print(f"[!] Unable to read certificate '{certificate_path}'")
+            sys.exit(1)
+        try:
+            self.context.use_privatekey_file(key_path)
+        except SSL.Error:
+            print(f"[!] Unable to read key '{key_path}'")
+            sys.exit(1)
         self.context.set_verify(SSL.VERIFY_PEER, self._callback_func)
         self.context.set_min_proto_version(SSL.TLS1_2_VERSION)
         self.registry = {}
@@ -55,15 +74,21 @@ class SerpensServer:
                 self.registry[route] = func
 
     def run(self) -> None:
+        print(f"[-] Starting Serpens server on {self.ip}:{self.port}...")
         self.directory_routes = {i for i in self.registry if i.endswith("/*")}
 
-        bindsocket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        bindsocket = socket.socket()
         bindsocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        bindsocket.bind(("127.0.0.1", 1965))
-        bindsocket.listen(5)
+        try:
+            bindsocket.bind((self.ip, self.port))
+        except OSError, OverflowError:
+            print(f"[!] Cannot bind socket on {self.ip}:{self.port}")
+            sys.exit(1)
+        bindsocket.listen()
 
         tls_sock = SSL.Connection(self.context, bindsocket)
         try:
+            print("[+] Serpens server is ready to accept connections!")
             while True:
                 conn, _addr = tls_sock.accept()
                 try:
@@ -90,7 +115,9 @@ class SerpensServer:
                     if url.query:
                         arguments["user_input"] = url.query
                     if client_tls_cert is not None:
-                        arguments["client_tls_certificate"] = client_tls_cert
+                        arguments["client_tls_certificate"] = (
+                            client_tls_cert.to_cryptography()
+                        )
 
                     response = PermanentFailureResponse(
                         code=PermanentFailureStatusCode.NOT_FOUND

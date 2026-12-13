@@ -5,7 +5,7 @@ import typing
 from collections.abc import Callable
 from functools import wraps
 
-from OpenSSL import crypto
+from cryptography.x509 import Certificate
 
 from serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
 from serpens.response import (
@@ -123,7 +123,7 @@ class Router:
                             param.annotation, (ClientTLSCertificate,)
                         )
                         and "client_tls_certificate" in kwargs
-                        and type(kwargs["client_tls_certificate"]) == crypto.X509
+                        and type(kwargs["client_tls_certificate"]) == Certificate
                     ):
                         arguments[param.name] = ClientTLSCertificate(
                             certificate=kwargs["client_tls_certificate"]

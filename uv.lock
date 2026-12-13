@@ -158,8 +158,12 @@ name = "serpens"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "pyopenssl" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyopenssl", specifier = ">=26.5.1" }]
+requires-dist = [
+    { name = "cryptography", specifier = ">=51.0.1" },
+    { name = "pyopenssl", specifier = ">=26.5.1" },
+]
