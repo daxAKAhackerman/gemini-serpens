@@ -1,11 +1,15 @@
+import logging
 import socket
 import sys
+import threading
 from collections.abc import Callable
+from logging import Logger
 from typing import Any
 from urllib.parse import urlsplit
 
 from OpenSSL import SSL, crypto
 
+from serpens.logging import get_formatted_request_log, get_logger
 from serpens.response import (
     ClientCertificateResponse,
     ClientCertificateStatusCode,
@@ -24,6 +28,7 @@ class SerpensServer:
     ip: str
     port: int
     certificate_is_valid: bool = False
+    logger: Logger
 
     def __init__(
         self,
@@ -31,19 +36,21 @@ class SerpensServer:
         port: int = 1965,
         certificate_path: str = "serpens.crt",
         key_path: str = "serpens.key",
+        log_level: int = logging.INFO,
     ) -> None:
+        self.logger = get_logger(log_level)
         self.ip = ip
         self.port = int(port)
         self.context = SSL.Context(SSL.TLS_SERVER_METHOD)
         try:
             self.context.use_certificate_file(certificate_path)
         except SSL.Error:
-            print(f"[!] Unable to read certificate '{certificate_path}'")
+            self.logger.error(f"Unable to read certificate '{certificate_path}'")
             sys.exit(1)
         try:
             self.context.use_privatekey_file(key_path)
         except SSL.Error:
-            print(f"[!] Unable to read key '{key_path}'")
+            self.logger.error(f"Unable to read key '{key_path}'")
             sys.exit(1)
         self.context.set_verify(SSL.VERIFY_PEER, self._callback_func)
         self.context.set_min_proto_version(SSL.TLS1_2_VERSION)
@@ -74,7 +81,7 @@ class SerpensServer:
                 self.registry[route] = func
 
     def run(self) -> None:
-        print(f"[-] Starting Serpens server on {self.ip}:{self.port}...")
+        self.logger.info(f"Starting Serpens server on {self.ip}:{self.port}...")
         self.directory_routes = {i for i in self.registry if i.endswith("/*")}
 
         bindsocket = socket.socket()
@@ -82,63 +89,95 @@ class SerpensServer:
         try:
             bindsocket.bind((self.ip, self.port))
         except OSError, OverflowError:
-            print(f"[!] Cannot bind socket on {self.ip}:{self.port}")
+            self.logger.error(f"Cannot bind socket on {self.ip}:{self.port}")
             sys.exit(1)
         bindsocket.listen()
 
         tls_sock = SSL.Connection(self.context, bindsocket)
         try:
-            print("[+] Serpens server is ready to accept connections!")
+            self.logger.info("Serpens server is ready to accept connections!")
             while True:
-                conn, _addr = tls_sock.accept()
-                try:
-                    conn.do_handshake()
-                    client_tls_cert = conn.get_peer_certificate()
-
-                    if (
-                        client_tls_cert is not None
-                        and self.certificate_is_valid is False
-                    ):
-                        conn.sendall(
-                            ClientCertificateResponse(
-                                code=ClientCertificateStatusCode.NOT_VALID
-                            ).assemble()
-                        )
-                        continue
-
-                    data = conn.recv(1024)
-
-                    url = urlsplit(data.decode().strip())
-                    path = url.path.strip("/")
-
-                    arguments: dict[str, Any] = {}
-                    if url.query:
-                        arguments["user_input"] = url.query
-                    if client_tls_cert is not None:
-                        arguments["client_tls_certificate"] = (
-                            client_tls_cert.to_cryptography()
-                        )
-
-                    response = PermanentFailureResponse(
-                        code=PermanentFailureStatusCode.NOT_FOUND
-                    )
-
-                    if path in self.registry:
-                        try:
-                            response = self.registry[path](**arguments)
-                        except GeminiException as e:
-                            response = e.response
-                    else:
-                        for directory_route in self.directory_routes:
-                            if path.startswith(directory_route.rstrip("/*")):
-                                response = self.registry[directory_route](
-                                    path=path.replace(directory_route.rstrip("*"), "")
-                                )
-
-                    conn.sendall(response.assemble())
-                finally:
-                    conn.shutdown()
-                    conn.close()
+                conn, addr = tls_sock.accept()
+                threading.Thread(
+                    target=self._handle_connection, kwargs={"conn": conn, "addr": addr}
+                ).start()
+        except KeyboardInterrupt:
+            self.logger.info("Exiting...")
         finally:
-            tls_sock.shutdown()
-            tls_sock.close()
+            try:
+                tls_sock.shutdown()
+                tls_sock.close()
+            except SSL.Error:
+                pass
+
+    def _handle_connection(self, conn: SSL.Connection, addr: tuple[str, int]) -> None:
+        try:
+            try:
+                conn.do_handshake()
+            except SSL.SysCallError:
+                return
+            except SSL.Error:
+                self.logger.warning("An error occured while doing the TLS handshake")
+                return
+
+            client_tls_cert = conn.get_peer_certificate()
+
+            if client_tls_cert is not None and self.certificate_is_valid is False:
+                self.logger.debug(
+                    f"Received an invalid certificate from {addr[0]}:{addr[1]}"
+                )
+                self.logger.debug(
+                    get_formatted_request_log(
+                        response_status=ClientCertificateStatusCode.NOT_VALID,
+                        certificate=True,
+                    )
+                )
+                conn.sendall(
+                    ClientCertificateResponse(
+                        code=ClientCertificateStatusCode.NOT_VALID
+                    ).assemble()
+                )
+                return
+
+            data = conn.recv(1024)
+
+            url = urlsplit(data.decode().strip())
+            path = url.path.strip("/")
+
+            arguments: dict[str, Any] = {}
+            if url.query:
+                arguments["user_input"] = url.query
+            if client_tls_cert is not None:
+                arguments["client_tls_certificate"] = client_tls_cert.to_cryptography()
+
+            response = PermanentFailureResponse(
+                code=PermanentFailureStatusCode.NOT_FOUND
+            )
+
+            if path in self.registry:
+                try:
+                    response = self.registry[path](**arguments)
+                except GeminiException as e:
+                    response = e.response
+            else:
+                for directory_route in self.directory_routes:
+                    if path.startswith(directory_route.rstrip("/*")):
+                        response = self.registry[directory_route](
+                            path=path.replace(directory_route.rstrip("*"), "")
+                        )
+
+            self.logger.debug(
+                get_formatted_request_log(
+                    response_status=response.code,
+                    path=path,
+                    query=bool(url.query),
+                    certificate=bool(client_tls_cert),
+                )
+            )
+            conn.sendall(response.assemble())
+        finally:
+            try:
+                conn.shutdown()
+                conn.close()
+            except SSL.Error:
+                pass

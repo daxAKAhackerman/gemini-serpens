@@ -16,6 +16,7 @@ from serpens.response import (
     PermanentFailureResponse,
     PermanentFailureStatusCode,
     Response,
+    RobotsTxtEntry,
     SuccessResponse,
 )
 
@@ -72,6 +73,15 @@ class Router:
                 )
 
         self.registry[route.strip("/*") + "/*"] = return_static_file
+
+    def add_robots_txt(self, statements: list[RobotsTxtEntry]) -> None:
+        def return_robots_txt(*args: tuple, **kwargs: dict) -> SuccessResponse:
+            content = ""
+            for statement in statements:
+                content += f"User-Agent: {statement.user_agent}\r\nDisallow: {statement.path}\r\n\r\n"
+            return SuccessResponse(body=content, mimetype="text/plain")
+
+        self.registry["robots.txt"] = return_robots_txt
 
     def add(
         self, route: str

@@ -1,12 +1,24 @@
 from dataclasses import dataclass
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from typing import Protocol
 from urllib.parse import urlsplit
 
 DEFAULT_MIMETYPE = "text/gemini"
 
+type ResponseStatusCode = (
+    InputStatusCode
+    | SuccessStatusCode
+    | RedirectionStatusCode
+    | TemporaryFailureStatusCode
+    | PermanentFailureStatusCode
+    | ClientCertificateStatusCode
+)
+
 
 class Response(Protocol):
+    @property
+    def code(self) -> ResponseStatusCode: ...
+
     def assemble(self) -> bytes: ...
 
 
@@ -44,6 +56,13 @@ class ClientCertificateStatusCode(IntEnum):
     REQUIRED = 60
     NOT_AUTHORIZED = 61
     NOT_VALID = 62
+
+
+class VirtualUserAgent(StrEnum):
+    ARCHIVING_CRAWLER = "archiver"
+    INDEXING_CRAWLER = "indexer"
+    RESEARCH_CRAWLER = "researcher"
+    WEB_PROXY = "webproxy"
 
 
 @dataclass
@@ -145,3 +164,9 @@ class GeminiException(Exception):
     @property
     def response(self) -> PermanentFailureResponse:
         return PermanentFailureResponse(code=self.code, error_msg=self.error_msg)
+
+
+@dataclass
+class RobotsTxtEntry:
+    user_agent: VirtualUserAgent
+    path: str | None

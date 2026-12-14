@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from serpens.request import ClientTLSCertificate, HashingAlgorithm, UserInput
@@ -11,10 +12,12 @@ from serpens.response import (
     PermanentFailureStatusCode,
     RedirectionResponse,
     RedirectionStatusCode,
+    RobotsTxtEntry,
     SuccessResponse,
     SuccessStatusCode,
     TemporaryFailureResponse,
     TemporaryFailureStatusCode,
+    VirtualUserAgent,
 )
 from serpens.route import Router
 from serpens.server import SerpensServer
@@ -22,8 +25,13 @@ from serpens.server import SerpensServer
 # Create the server instance
 # certificate_path and key_path default to serpens.crt and serpens.key, relative to this file
 # IP defaults to 127.0.0.1 and port to 1965
+# Log level defaults to INFO, so set to DEBUG if you want a log of every request and response
 serpens_server = SerpensServer(
-    certificate_path="example.crt", key_path="example.key", ip="0.0.0.0", port=1965
+    certificate_path="example.crt",
+    key_path="example.key",
+    ip="0.0.0.0",
+    port=1965,
+    log_level=logging.DEBUG,
 )
 
 # Then create a router
@@ -142,8 +150,13 @@ router.add_static_file(
 # recommend instead to look for a framework that is optimized for serving static content
 router.add_static_directory("static-directory", dir_path="folder")
 
-# Mount the router to the app. "path" is optional
-serpens_server.mount(router, path="prefix")
+# You could use add_static_file to return a robots.txt file, but since it is
+# defined in the companion specs, you can also use add_robots_txt
+router.add_robots_txt([RobotsTxtEntry(user_agent=VirtualUserAgent.WEB_PROXY, path="/")])
+
+# Mount the router to the app
+# "path" is optional, but can be specified to prefix all paths on a router
+serpens_server.mount(router, path="")
 
 # Run the server!
 serpens_server.run()
