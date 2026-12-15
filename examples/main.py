@@ -1,6 +1,7 @@
 import logging
 from typing import Annotated
 
+from serpens.gemtext import Gemtext, HeadingLevel
 from serpens.request import ClientTLSCertificate, HashingAlgorithm, UserInput
 from serpens.response import (
     ClientCertificateResponse,
@@ -46,7 +47,7 @@ router = Router()
 @router.add("success-example")
 def success_example_1():
     return SuccessResponse(
-        body="# Hello from Gemini!",
+        body=Gemtext().add_text("Hello from Gemini!").render(),
         code=SuccessStatusCode.SUCCESS,
         mimetype="text/gemini",
     )
@@ -127,7 +128,7 @@ def client_cert_example2(my_cert: ClientTLSCertificate):
     ]
     cert_info = [i for i in cert_info if i]
 
-    return SuccessResponse("\r\n".join(cert_info))
+    return SuccessResponse(Gemtext().add_list(cert_info).render())
 
 
 # Raising a GeminiException is another way to return a permanent failure response
@@ -153,6 +154,35 @@ router.add_static_directory("static-directory", dir_path="folder")
 # You could use add_static_file to return a robots.txt file, but since it is
 # defined in the companion specs, you can also use add_robots_txt
 router.add_robots_txt([RobotsTxtEntry(user_agent=VirtualUserAgent.WEB_PROXY, path="/")])
+
+
+# Serpens includes a simple gemtext generator
+# Text elements will be joined with two newlines by default
+# You can change the number of newlines when calling the render method
+@router.add("gemtext-generator")
+def gemtext_generator():
+    gemtext = (
+        Gemtext()
+        .add_heading(level=HeadingLevel.HEADING, text="My awesome Gemini page")
+        .add_text(text="Yeah so this is text.")
+        .add_link(url="gemini://geminiprotocol.net", label="Here's a link to the doc")
+        .add_list(items=["lists", "are", "pretty", "nifty"])
+        .add_quote(text="Don't quote me on that.")
+        .add_pre_formatted_text(
+            text="""       ▌▌
+       ▓▓▀
+   ▄▄▄▀▀▀▀▄▄▄
+  █   ─  ─   █
+ █    ▄  ▄    █
+█     ▀  ▀     █
+█      ──      █
+█              █
+ █▄▄▄▄▄▄▄▄▄▄▄▄█ """,
+            alt_text="Is this a Tamagonion?",
+        )
+    )
+    return SuccessResponse(body=gemtext.render(number_of_newlines=2))
+
 
 # Mount the router to the app
 # "path" is optional, but can be specified to prefix all paths on a router

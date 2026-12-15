@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from OpenSSL import SSL, crypto
 
-from serpens.logging import get_formatted_request_log, get_logger
+from serpens.logging import get_formatted_request_log, get_logger, set_log_level
 from serpens.response import (
     ClientCertificateResponse,
     ClientCertificateStatusCode,
@@ -38,7 +38,8 @@ class SerpensServer:
         key_path: str = "serpens.key",
         log_level: int = logging.INFO,
     ) -> None:
-        self.logger = get_logger(log_level)
+        set_log_level(log_level)
+        self.logger = get_logger()
         self.ip = ip
         self.port = int(port)
         self.context = SSL.Context(SSL.TLS_SERVER_METHOD)
