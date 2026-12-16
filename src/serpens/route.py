@@ -78,7 +78,10 @@ class Router:
         def return_robots_txt(*args: tuple, **kwargs: dict) -> SuccessResponse:
             content = ""
             for statement in statements:
-                content += f"User-Agent: {statement.user_agent}\r\nDisallow: {statement.path}\r\n\r\n"
+                content += f"User-Agent: {statement.user_agent}\r\n"
+                for path in statement.paths:
+                    content += f"Disallow: {path}\r\n"
+                content += "\r\n"
             return SuccessResponse(body=content, mimetype="text/plain")
 
         self.registry["robots.txt"] = return_robots_txt

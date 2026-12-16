@@ -1,6 +1,8 @@
 import logging
+from datetime import datetime
 from typing import Annotated
 
+from serpens.gemsub import Gemsub, GemsubEntry
 from serpens.gemtext import Gemtext, HeadingLevel
 from serpens.request import ClientTLSCertificate, HashingAlgorithm, UserInput
 from serpens.response import (
@@ -153,7 +155,9 @@ router.add_static_directory("static-directory", dir_path="folder")
 
 # You could use add_static_file to return a robots.txt file, but since it is
 # defined in the companion specs, you can also use add_robots_txt
-router.add_robots_txt([RobotsTxtEntry(user_agent=VirtualUserAgent.WEB_PROXY, path="/")])
+router.add_robots_txt(
+    [RobotsTxtEntry(user_agent=VirtualUserAgent.WEB_PROXY, paths=["/"])]
+)
 
 
 # Serpens includes a simple gemtext generator
@@ -182,6 +186,29 @@ def gemtext_generator():
         )
     )
     return SuccessResponse(body=gemtext.render(number_of_newlines=2))
+
+
+# You can also create gemsub pages dynamically
+# Entries are sorted so that the latest post is at the top
+# Only the gemsub subtitle is optional, as per spec
+@router.add("gemsub-example")
+def gemsub_example():
+    gemsub_entries = [
+        GemsubEntry(
+            title="My first gemlog post!",
+            link="first.gmi",
+            updated=datetime.strptime("2026-12-10", "%Y-%m-%d"),
+        ),
+        GemsubEntry(
+            title="My second gemlog post!",
+            link="second.gmi",
+            updated=datetime.strptime("2026-12-11", "%Y-%m-%d"),
+        ),
+    ]
+    gemsub = Gemsub(
+        title="My gemlog", subtitle="Hey, that's pretty good", entries=gemsub_entries
+    )
+    return SuccessResponse(body=gemsub.render())
 
 
 # Mount the router to the app

@@ -77,6 +77,10 @@ class SerpensServer:
         path = path.strip("/")
         for route, func in router.registry.items():
             if path:
+                if route == "robots.txt":
+                    self.logger.warning(
+                        f"robots.txt mounted under path '{path}/'. It should normally be mounted without a path to be read by bots."
+                    )
                 self.registry[path + "/" + route] = func
             else:
                 self.registry[route] = func

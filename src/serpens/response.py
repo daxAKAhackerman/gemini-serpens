@@ -63,6 +63,7 @@ class VirtualUserAgent(StrEnum):
     INDEXING_CRAWLER = "indexer"
     RESEARCH_CRAWLER = "researcher"
     WEB_PROXY = "webproxy"
+    ALL = "*"
 
 
 @dataclass
@@ -169,4 +170,4 @@ class GeminiException(Exception):
 @dataclass
 class RobotsTxtEntry:
     user_agent: VirtualUserAgent
-    path: str | None
+    paths: list[str]
