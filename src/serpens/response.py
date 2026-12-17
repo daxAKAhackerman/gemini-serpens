@@ -83,7 +83,9 @@ class SuccessResponse:
     mimetype: str = DEFAULT_MIMETYPE
 
     def assemble(self) -> bytes:
-        response = str(self.code) + " " + self.mimetype + "\r\n" + self.body
+        response = (
+            str(self.code) + " " + self.mimetype + "\r\n" + self.body.lstrip("\ufeff")
+        )
         return response.encode()
 
 
@@ -97,7 +99,9 @@ class RedirectionResponse:
         code: RedirectionStatusCode = RedirectionStatusCode.TEMPORARY_REDIRECTION,
     ) -> None:
         self.code = code
-        self.uri_reference = urlsplit(uri_reference)._replace(query="").geturl()
+        self.uri_reference = (
+            urlsplit(uri_reference)._replace(query="", fragment="").geturl()
+        ) or "/"
 
     def assemble(self) -> bytes:
         response = str(self.code) + " " + self.uri_reference + "\r\n"

@@ -149,7 +149,9 @@ class Router:
                         )
                         and "client_tls_certificate" not in kwargs
                     ):
-                        return ClientCertificateResponse()
+                        return ClientCertificateResponse(
+                            error_msg="A certificate is required to access this resource"
+                        )
 
                 return func(**arguments)
 

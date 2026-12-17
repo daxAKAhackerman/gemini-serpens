@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 import socket
 import sys
@@ -115,6 +116,11 @@ class SerpensServer:
             except SSL.Error:
                 pass
 
+    def _path_in_directory_route(self, path: str) -> str | None:
+        for directory_route in self.directory_routes:
+            if path.startswith(directory_route.rstrip("/*")):
+                return directory_route
+
     def _handle_connection(self, conn: SSL.Connection, addr: tuple[str, int]) -> None:
         try:
             try:
@@ -139,14 +145,24 @@ class SerpensServer:
                 )
                 conn.sendall(
                     ClientCertificateResponse(
-                        code=ClientCertificateStatusCode.NOT_VALID
+                        code=ClientCertificateStatusCode.NOT_VALID,
+                        error_msg="The certificate is invalid and could not be processed",
                     ).assemble()
                 )
                 return
 
-            data = conn.recv(1024)
-
+            data = conn.recv(1027)
             url = urlsplit(data.decode().strip())
+
+            if url.hostname:
+                try:
+                    ipaddress.ip_address(url.hostname)
+                    self.logger.debug(
+                        "A request was received with an IP address in the URI authority section. Client should be instructed to use a DNS name instead."
+                    )
+                except ValueError:
+                    pass
+
             path = url.path.strip("/")
 
             arguments: dict[str, Any] = {}
@@ -155,21 +171,29 @@ class SerpensServer:
             if client_tls_cert is not None:
                 arguments["client_tls_certificate"] = client_tls_cert.to_cryptography()
 
-            response = PermanentFailureResponse(
-                code=PermanentFailureStatusCode.NOT_FOUND
-            )
-
-            if path in self.registry:
+            if len(data) >= 1027:
+                self.logger.debug("Received a URI that is too long")
+                response = PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.BAD_REQUEST
+                )
+            elif url.username or url.password or url.fragment:
+                self.logger.debug("Received a URI containing user info or fragment")
+                response = PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.BAD_REQUEST
+                )
+            elif path in self.registry:
                 try:
                     response = self.registry[path](**arguments)
                 except GeminiException as e:
                     response = e.response
+            elif directory_route := self._path_in_directory_route(path):
+                response = self.registry[directory_route](
+                    path=path.replace(directory_route.rstrip("*"), "")
+                )
             else:
-                for directory_route in self.directory_routes:
-                    if path.startswith(directory_route.rstrip("/*")):
-                        response = self.registry[directory_route](
-                            path=path.replace(directory_route.rstrip("*"), "")
-                        )
+                response = PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.NOT_FOUND
+                )
 
             self.logger.debug(
                 get_formatted_request_log(
