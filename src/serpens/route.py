@@ -13,6 +13,7 @@ from serpens.response import (
     ClientCertificateResponse,
     InputResponse,
     InputStatusCode,
+    Mimetype,
     PermanentFailureResponse,
     PermanentFailureStatusCode,
     Response,
@@ -28,20 +29,22 @@ class Router:
         self.registry = {}
 
     def add_static_file(
-        self, route: str, file_path: str, mimetype: str | None = None
+        self, route: str, file_path: str, mimetype: Mimetype | None = None
     ) -> None:
         def return_static_file(*args: tuple, **kwargs: dict) -> SuccessResponse:
             with open(file_path, "r") as f:
                 return SuccessResponse(
                     body=f.read(),
                     mimetype=mimetype
-                    or mimetypes.guess_file_type(file_path)[0]
+                    or _get_mimetype_for_path(file_path)
                     or DEFAULT_MIMETYPE,
                 )
 
         self.registry[route.strip("/*")] = return_static_file
 
-    def add_static_directory(self, route: str, dir_path: str) -> None:
+    def add_static_directory(
+        self, route: str, dir_path: str, mimetype: Mimetype | None = None
+    ) -> None:
         base_dir = pathlib.Path(dir_path).resolve()
 
         def return_static_file(
@@ -68,7 +71,8 @@ class Router:
             with open(file_path, "r") as f:
                 return SuccessResponse(
                     body=f.read(),
-                    mimetype=mimetypes.guess_file_type(file_path)[0]
+                    mimetype=mimetype
+                    or _get_mimetype_for_path(str(file_path))
                     or DEFAULT_MIMETYPE,
                 )
 
@@ -82,7 +86,9 @@ class Router:
                 for path in statement.paths:
                     content += f"Disallow: {path}\r\n"
                 content += "\r\n"
-            return SuccessResponse(body=content, mimetype="text/plain")
+            return SuccessResponse(
+                body=content, mimetype=Mimetype(type="text", subtype="plain")
+            )
 
         self.registry["robots.txt"] = return_robots_txt
 
@@ -191,3 +197,12 @@ class Router:
         return cls._param_is_of_required_type(
             annotation, match_class
         ) or cls._param_is_of_optional_type(annotation, match_class)
+
+
+def _get_mimetype_for_path(path: str) -> Mimetype | None:
+    guessed_type = mimetypes.guess_file_type(path)[0]
+    if guessed_type is None:
+        return None
+    else:
+        m_type, s_type = guessed_type.split("/")
+        return Mimetype(type=m_type, subtype=s_type)

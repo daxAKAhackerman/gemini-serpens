@@ -3,8 +3,6 @@ from enum import IntEnum, StrEnum
 from typing import Protocol
 from urllib.parse import urlsplit
 
-DEFAULT_MIMETYPE = "text/gemini"
-
 type ResponseStatusCode = (
     InputStatusCode
     | SuccessStatusCode
@@ -67,6 +65,34 @@ class VirtualUserAgent(StrEnum):
 
 
 @dataclass
+class Mimetype:
+    type: str
+    subtype: str
+    parameters: dict[str, list[str]] | None = None
+
+    def __str__(self) -> str:
+        base = f"{self.type}/{self.subtype}"
+
+        if not self.parameters:
+            return base
+
+        parameters = []
+        for parameter_key, parameter_values in self.parameters.items():
+            if len(parameter_values) <= 0:
+                continue
+            else:
+                value = ",".join(parameter_values)
+                if not value.isalnum():
+                    value = f'"{value}"'
+            parameters.append(f"{parameter_key}={value}")
+
+        return "; ".join([base, *parameters]).lower()
+
+
+DEFAULT_MIMETYPE = Mimetype("text", "gemini")
+
+
+@dataclass
 class InputResponse:
     prompt: str
     code: InputStatusCode = InputStatusCode.BASIC_INPUT
@@ -76,15 +102,28 @@ class InputResponse:
         return response.encode()
 
 
-@dataclass
 class SuccessResponse:
     body: str
-    code: SuccessStatusCode = SuccessStatusCode.SUCCESS
-    mimetype: str = DEFAULT_MIMETYPE
+    mimetype: Mimetype
+    code: SuccessStatusCode
+
+    def __init__(
+        self,
+        body: str,
+        mimetype: Mimetype = DEFAULT_MIMETYPE,
+        code: SuccessStatusCode = SuccessStatusCode.SUCCESS,
+    ) -> None:
+        self.body = body
+        self.mimetype = mimetype
+        self.code = code
 
     def assemble(self) -> bytes:
         response = (
-            str(self.code) + " " + self.mimetype + "\r\n" + self.body.lstrip("\ufeff")
+            str(self.code)
+            + " "
+            + str(self.mimetype)
+            + "\r\n"
+            + self.body.lstrip("\ufeff")
         )
         return response.encode()
 

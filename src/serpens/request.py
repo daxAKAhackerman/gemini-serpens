@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import StrEnum, auto
-from urllib.parse import unquote_plus
+from urllib.parse import unquote
 
 from cryptography.hazmat.primitives.hashes import SHA256, SHA512
 from cryptography.x509 import Certificate
@@ -16,7 +16,7 @@ class UserInput:
     data: str
 
     def __init__(self, data: str) -> None:
-        self.data = "\r\n".join(unquote_plus(data).splitlines())
+        self.data = "\r\n".join(unquote(data).splitlines())
 
 
 class SensitiveUserInput(UserInput):

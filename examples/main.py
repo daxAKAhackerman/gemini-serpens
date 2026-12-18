@@ -11,6 +11,7 @@ from serpens.response import (
     GeminiException,
     InputResponse,
     InputStatusCode,
+    Mimetype,
     PermanentFailureResponse,
     PermanentFailureStatusCode,
     RedirectionResponse,
@@ -51,7 +52,11 @@ def success_example_1():
     return SuccessResponse(
         body=Gemtext().add_text("Hello from Gemini!").render(),
         code=SuccessStatusCode.SUCCESS,
-        mimetype="text/gemini",
+        mimetype=Mimetype(
+            type="text",
+            subtype="gemini",
+            parameters={"lang": ["en"], "charset": ["utf-8"]},
+        ),
     )
 
 
@@ -145,12 +150,15 @@ def perm_failure_example2():
 # If the mimetype is not specified, it will be infered from the extension
 # If it still cannot be determined, it will fallback to text/gemini
 router.add_static_file(
-    "static-file", file_path="my_file.gmi", mimetype="text/gemini; lang=en"
+    "static-file",
+    file_path="my_file.gmi",
+    mimetype=Mimetype(type="text", subtype="gemini", parameters={"lang": ["en"]}),
 )
 
 # Static files can be served from a static directory using the "add_static_directory" medhod
 # However, if you plan to make a "static only" capsule using exclusively this method, I would
 # recommend instead to look for a framework that is optimized for serving static content
+# You can pass "mimetype" to override the mimetype of all files served by this path
 router.add_static_directory("static-directory", dir_path="folder")
 
 # You could use add_static_file to return a robots.txt file, but since it is
