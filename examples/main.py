@@ -159,6 +159,7 @@ router.add_static_file(
 # However, if you plan to make a "static only" capsule using exclusively this method, I would
 # recommend instead to look for a framework that is optimized for serving static content
 # You can pass "mimetype" to override the mimetype of all files served by this path
+# If a directory is requested, Serpens will look for index.gmi or index.gemini in the requested folder
 router.add_static_directory("static-directory", dir_path="folder")
 
 # You could use add_static_file to return a robots.txt file, but since it is

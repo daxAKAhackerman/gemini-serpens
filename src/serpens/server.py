@@ -28,7 +28,6 @@ class SerpensServer:
     directory_routes: set[str]
     ip: str
     port: int
-    certificate_is_valid: bool = False
     logger: Logger
 
     def __init__(
@@ -67,10 +66,13 @@ class SerpensServer:
         errdepth: int,
         preverify_ok: int,
     ) -> bool:
+        if getattr(conn, "is_valid", None) is False:
+            return True
+
         if preverify_ok == 1 or (errdepth == 0 and errnum == 18):
-            self.certificate_is_valid = True
+            conn.is_valid = True  # type: ignore
         else:
-            self.certificate_is_valid = False
+            conn.is_valid = False  # type: ignore
 
         return True
 
@@ -133,7 +135,10 @@ class SerpensServer:
 
             client_tls_cert = conn.get_peer_certificate()
 
-            if client_tls_cert is not None and self.certificate_is_valid is False:
+            if (
+                client_tls_cert is not None
+                and getattr(conn, "is_valid", False) is False
+            ):
                 self.logger.debug(
                     f"Received an invalid certificate from {addr[0]}:{addr[1]}"
                 )
@@ -188,7 +193,7 @@ class SerpensServer:
                     response = e.response
             elif directory_route := self._path_in_directory_route(path):
                 response = self.registry[directory_route](
-                    path=path.replace(directory_route.rstrip("*"), "")
+                    path=path.replace(directory_route.rstrip("/*"), "").lstrip("/")
                 )
             else:
                 response = PermanentFailureResponse(

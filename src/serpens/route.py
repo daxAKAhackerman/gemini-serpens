@@ -52,7 +52,6 @@ class Router:
         ) -> PermanentFailureResponse | SuccessResponse:
             if (
                 "path" not in kwargs
-                or not kwargs["path"]
                 or "\x00" in kwargs["path"]
                 or not isinstance(kwargs["path"], str)
             ):
@@ -60,8 +59,14 @@ class Router:
 
             file_path = (base_dir / kwargs["path"]).resolve()
 
-            if not file_path.is_relative_to(base_dir) or file_path == base_dir:
+            if not file_path.is_relative_to(base_dir):
                 return PermanentFailureResponse()
+
+            if file_path.is_dir():
+                if (file_path / "index.gmi").is_file():
+                    file_path = file_path / "index.gmi"
+                elif (file_path / "index.gemini").is_file():
+                    file_path = file_path / "index.gemini"
 
             if not file_path.is_file():
                 return PermanentFailureResponse(
