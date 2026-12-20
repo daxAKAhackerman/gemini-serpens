@@ -7,12 +7,12 @@ logging.basicConfig(
 _logger = None
 
 
-def set_log_level(level: int):
+def set_log_level(level: int) -> None:
     logger = get_logger()
     logger.setLevel(level)
 
 
-def get_logger():
+def get_logger() -> logging.Logger:
     global _logger
 
     if not _logger:

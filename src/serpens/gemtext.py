@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Self
 
@@ -8,11 +9,9 @@ class HeadingLevel(IntEnum):
     SUB_SUBHEADING = 3
 
 
+@dataclass
 class Gemtext:
-    _text: list[str]
-
-    def __init__(self) -> None:
-        self._text = []
+    _text: list[str] = field(default_factory=list)
 
     def add_text(self, text: str) -> Self:
         self._text.append(text)

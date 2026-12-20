@@ -54,7 +54,7 @@ class SerpensServer:
             self.logger.error(f"Unable to read key '{key_path}'")
             sys.exit(1)
         self.context.set_verify(SSL.VERIFY_PEER, self._callback_func)
-        self.context.set_min_proto_version(SSL.TLS1_2_VERSION)
+        self.context.set_min_proto_version(SSL.TLS1_3_VERSION)
         self.registry = {}
         self.directory_routes = set()
 
@@ -156,8 +156,12 @@ class SerpensServer:
                 )
                 return
 
-            data = conn.recv(1027)
-            url = urlsplit(data.decode().strip())
+            try:
+                data = conn.recv(1027)
+            except SSL.SysCallError:
+                return
+            data = data.splitlines()[0]
+            url = urlsplit(data.decode(errors="replace").strip())
 
             if url.hostname:
                 try:

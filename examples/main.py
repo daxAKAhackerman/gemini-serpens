@@ -4,14 +4,14 @@ from typing import Annotated
 
 from serpens.gemsub import Gemsub, GemsubEntry
 from serpens.gemtext import Gemtext, HeadingLevel
-from serpens.request import ClientTLSCertificate, HashingAlgorithm, UserInput
+from serpens.mimes import Mimetype
+from serpens.request import ClientTLSCertificate, UserInput
 from serpens.response import (
     ClientCertificateResponse,
     ClientCertificateStatusCode,
     GeminiException,
     InputResponse,
     InputStatusCode,
-    Mimetype,
     PermanentFailureResponse,
     PermanentFailureStatusCode,
     RedirectionResponse,
@@ -125,13 +125,7 @@ def client_cert_example2(my_cert: ClientTLSCertificate):
         my_cert.common_name,
         str(my_cert.not_after),
         str(my_cert.not_before),
-        my_cert.signature_algorithm,
-        my_cert.email_address,
-        my_cert.user_id,
-        my_cert.domain,
-        my_cert.organization,
-        my_cert.country,
-        my_cert.get_fingerprint(HashingAlgorithm.SHA512),
+        my_cert.fingerprint,
     ]
     cert_info = [i for i in cert_info if i]
 
@@ -150,7 +144,7 @@ def perm_failure_example2():
 # If the mimetype is not specified, it will be infered from the extension
 # If it still cannot be determined, it will fallback to text/gemini
 router.add_static_file(
-    "static-file",
+    "",
     file_path="my_file.gmi",
     mimetype=Mimetype(type="text", subtype="gemini", parameters={"lang": ["en"]}),
 )

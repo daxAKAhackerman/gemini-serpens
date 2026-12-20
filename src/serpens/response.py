@@ -1,7 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from typing import Protocol
 from urllib.parse import urlsplit
+
+from serpens.mimes import DEFAULT_MIMETYPE, Mimetype
 
 type ResponseStatusCode = (
     InputStatusCode
@@ -65,63 +67,26 @@ class VirtualUserAgent(StrEnum):
 
 
 @dataclass
-class Mimetype:
-    type: str
-    subtype: str
-    parameters: dict[str, list[str]] | None = None
-
-    def __str__(self) -> str:
-        base = f"{self.type}/{self.subtype}"
-
-        if not self.parameters:
-            return base
-
-        parameters = []
-        for parameter_key, parameter_values in self.parameters.items():
-            if len(parameter_values) <= 0:
-                continue
-            else:
-                value = ",".join(parameter_values)
-                if not value.isalnum():
-                    value = f'"{value}"'
-            parameters.append(f"{parameter_key}={value}")
-
-        return "; ".join([base, *parameters]).lower()
-
-
-DEFAULT_MIMETYPE = Mimetype("text", "gemini")
-
-
-@dataclass
 class InputResponse:
     prompt: str
     code: InputStatusCode = InputStatusCode.BASIC_INPUT
 
     def assemble(self) -> bytes:
-        response = str(self.code) + " " + self.prompt + "\r\n"
+        response = str(self.code) + " " + _sanitize_meta(self.prompt) + "\r\n"
         return response.encode()
 
 
+@dataclass
 class SuccessResponse:
     body: str
-    mimetype: Mimetype
-    code: SuccessStatusCode
-
-    def __init__(
-        self,
-        body: str,
-        mimetype: Mimetype = DEFAULT_MIMETYPE,
-        code: SuccessStatusCode = SuccessStatusCode.SUCCESS,
-    ) -> None:
-        self.body = body
-        self.mimetype = mimetype
-        self.code = code
+    code: SuccessStatusCode = SuccessStatusCode.SUCCESS
+    mimetype: Mimetype = field(default_factory=lambda: DEFAULT_MIMETYPE)
 
     def assemble(self) -> bytes:
         response = (
             str(self.code)
             + " "
-            + str(self.mimetype)
+            + _sanitize_meta(str(self.mimetype))
             + "\r\n"
             + self.body.lstrip("\ufeff")
         )
@@ -143,7 +108,7 @@ class RedirectionResponse:
         ) or "/"
 
     def assemble(self) -> bytes:
-        response = str(self.code) + " " + self.uri_reference + "\r\n"
+        response = str(self.code) + " " + _sanitize_meta(self.uri_reference) + "\r\n"
         return response.encode()
 
 
@@ -155,7 +120,7 @@ class TemporaryFailureResponse:
     def assemble(self) -> bytes:
         response = str(self.code)
         if self.error_msg:
-            response += f" {self.error_msg}"
+            response += f" {_sanitize_meta(self.error_msg)}"
 
         response += "\r\n"
         return response.encode()
@@ -169,7 +134,7 @@ class PermanentFailureResponse:
     def assemble(self) -> bytes:
         response = str(self.code)
         if self.error_msg:
-            response += f" {self.error_msg}"
+            response += f" {_sanitize_meta(self.error_msg)}"
 
         response += "\r\n"
         return response.encode()
@@ -183,7 +148,7 @@ class ClientCertificateResponse:
     def assemble(self) -> bytes:
         response = str(self.code)
         if self.error_msg:
-            response += f" {self.error_msg}"
+            response += f" {_sanitize_meta(self.error_msg)}"
 
         response += "\r\n"
         return response.encode()
@@ -214,3 +179,10 @@ class GeminiException(Exception):
 class RobotsTxtEntry:
     user_agent: VirtualUserAgent
     paths: list[str]
+
+
+def _sanitize_meta(meta: str) -> str:
+    meta = meta.lstrip("\ufeff")
+    if len(meta) > 1024:
+        meta = meta[0:1024]
+    return meta
