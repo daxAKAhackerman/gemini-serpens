@@ -72,6 +72,7 @@ class SerpensServer:
             conn.is_valid = True  # type: ignore
         else:
             conn.is_valid = False  # type: ignore
+            conn.error_code = errnum  # type: ignore
 
         return True
 
@@ -130,11 +131,11 @@ class SerpensServer:
                 and getattr(conn, "is_valid", False) is False
             ):
                 self.logger.debug(
-                    f"Received an invalid certificate from {addr[0]}:{addr[1]}"
+                    f"Received an invalid certificate from {addr[0]}:{addr[1]} (OpennSSL errnum: {getattr(conn, 'error_code', 'unknown')})"
                 )
                 response_bytes = ClientCertificateResponse(
                     code=ClientCertificateStatusCode.NOT_VALID,
-                    error_msg="The certificate is invalid and could not be processed",
+                    error_msg=f"The certificate is invalid (OpenSSL errnum: {getattr(conn, 'error_code', 'unknown')})",
                 ).assemble()
 
                 self.logger.debug(

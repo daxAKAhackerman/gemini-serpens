@@ -106,60 +106,65 @@ class Router:
 
         return inner
 
-    def add_static_file(
-        self, route: str, file_path: str, mimetype: Mimetype | None = None
+    def add_static(
+        self, route: str, path: str, mimetype: Mimetype | None = None
     ) -> None:
-        def return_static_file(*args: tuple, **kwargs: dict) -> SuccessResponse:
-            with open(file_path, "r") as f:
-                return SuccessResponse(
-                    body=f.read(),
-                    mimetype=mimetype
-                    or self._get_mimetype_for_path(file_path)
-                    or DEFAULT_MIMETYPE,
-                )
+        resolved_path = pathlib.Path(path).resolve()
 
-        self.registry[route.strip("/*")] = return_static_file
+        if resolved_path.is_dir():
 
-    def add_static_directory(
-        self, route: str, dir_path: str, mimetype: Mimetype | None = None
-    ) -> None:
-        base_dir = pathlib.Path(dir_path).resolve()
+            def return_static_file_from_dir(
+                *args: tuple, **kwargs: dict
+            ) -> PermanentFailureResponse | SuccessResponse:
+                if (
+                    "path" not in kwargs
+                    or "\x00" in kwargs["path"]
+                    or not isinstance(kwargs["path"], str)
+                ):
+                    return PermanentFailureResponse(
+                        code=PermanentFailureStatusCode.BAD_REQUEST
+                    )
 
-        def return_static_file(
-            *args: tuple, **kwargs: dict
-        ) -> PermanentFailureResponse | SuccessResponse:
-            if (
-                "path" not in kwargs
-                or "\x00" in kwargs["path"]
-                or not isinstance(kwargs["path"], str)
-            ):
-                return PermanentFailureResponse()
+                file_path = (resolved_path / kwargs["path"]).resolve()
 
-            file_path = (base_dir / kwargs["path"]).resolve()
+                if not file_path.is_relative_to(resolved_path):
+                    return PermanentFailureResponse(
+                        code=PermanentFailureStatusCode.NOT_FOUND
+                    )
 
-            if not file_path.is_relative_to(base_dir):
-                return PermanentFailureResponse()
+                if file_path.is_dir():
+                    if (file_path / "index.gmi").is_file():
+                        file_path = file_path / "index.gmi"
+                    elif (file_path / "index.gemini").is_file():
+                        file_path = file_path / "index.gemini"
 
-            if file_path.is_dir():
-                if (file_path / "index.gmi").is_file():
-                    file_path = file_path / "index.gmi"
-                elif (file_path / "index.gemini").is_file():
-                    file_path = file_path / "index.gemini"
+                if not file_path.is_file():
+                    return PermanentFailureResponse(
+                        code=PermanentFailureStatusCode.NOT_FOUND
+                    )
 
-            if not file_path.is_file():
-                return PermanentFailureResponse(
-                    code=PermanentFailureStatusCode.NOT_FOUND
-                )
+                with open(file_path, "r") as f:
+                    return SuccessResponse(
+                        body=f.read(),
+                        mimetype=mimetype
+                        or self._get_mimetype_for_path(str(file_path))
+                        or DEFAULT_MIMETYPE,
+                    )
 
-            with open(file_path, "r") as f:
-                return SuccessResponse(
-                    body=f.read(),
-                    mimetype=mimetype
-                    or self._get_mimetype_for_path(str(file_path))
-                    or DEFAULT_MIMETYPE,
-                )
+            self.registry[route.strip("/*") + "/*"] = return_static_file_from_dir
 
-        self.registry[route.strip("/*") + "/*"] = return_static_file
+        else:
+
+            def return_static_file(*args: tuple, **kwargs: dict) -> SuccessResponse:
+                with open(resolved_path, "r") as f:
+                    return SuccessResponse(
+                        body=f.read(),
+                        mimetype=mimetype
+                        or self._get_mimetype_for_path(str(resolved_path))
+                        or DEFAULT_MIMETYPE,
+                    )
+
+            self.registry[route.strip("/*")] = return_static_file
 
     @classmethod
     def _param_is_of_type(cls, annotation: typing.Any, match_class: type):

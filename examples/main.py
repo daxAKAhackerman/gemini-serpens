@@ -142,9 +142,9 @@ def perm_failure_example2():
 # Single static files can be returned using the "add_static_file" method
 # If the mimetype is not specified, it will be infered from the extension
 # If it still cannot be determined, it will fallback to text/gemini
-router.add_static_file(
+router.add_static(
     "",
-    file_path="my_file.gmi",
+    path="my_file.gmi",
     mimetype=Mimetype(type="text", subtype="gemini", parameters={"lang": ["en"]}),
 )
 
@@ -153,7 +153,7 @@ router.add_static_file(
 # recommend instead to look for a framework that is optimized for serving static content
 # You can pass "mimetype" to override the mimetype of all files served by this path
 # If a directory is requested, Serpens will look for index.gmi or index.gemini in the requested folder
-router.add_static_directory("static-directory", dir_path="folder")
+router.add_static("static-directory", path="folder")
 
 
 # A simple robots.txt builder allows to generate a valid file
