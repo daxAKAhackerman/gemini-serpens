@@ -23,13 +23,15 @@ def get_logger() -> logging.Logger:
 
 def get_formatted_request_log(
     response_status: int,
+    size: int,
     path: str = "<unknown path>",
     query: bool = False,
     certificate: bool = False,
 ) -> str:
     return (
-        path
+        f"/{path}"
         + f" [QUERY: {query}]"
         + f" [CERT: {certificate}]"
         + f" => {response_status}"
+        + f" ({size} bytes)"
     )

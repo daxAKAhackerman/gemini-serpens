@@ -1,4 +1,3 @@
-import ipaddress
 import logging
 import socket
 import sys
@@ -58,8 +57,8 @@ class SerpensServer:
         self.registry = {}
         self.directory_routes = set()
 
+    @staticmethod
     def _callback_func(
-        self,
         conn: SSL.Connection,
         x509: crypto.X509,
         errnum: int,
@@ -80,10 +79,6 @@ class SerpensServer:
         path = path.strip("/")
         for route, func in router.registry.items():
             if path:
-                if route == "robots.txt":
-                    self.logger.warning(
-                        f"robots.txt mounted under path '{path}/'. It should normally be mounted without a path to be read by bots."
-                    )
                 self.registry[path + "/" + route] = func
             else:
                 self.registry[route] = func
@@ -118,11 +113,6 @@ class SerpensServer:
             except SSL.Error:
                 pass
 
-    def _path_in_directory_route(self, path: str) -> str | None:
-        for directory_route in self.directory_routes:
-            if path.startswith(directory_route.rstrip("/*")):
-                return directory_route
-
     def _handle_connection(self, conn: SSL.Connection, addr: tuple[str, int]) -> None:
         try:
             try:
@@ -142,18 +132,19 @@ class SerpensServer:
                 self.logger.debug(
                     f"Received an invalid certificate from {addr[0]}:{addr[1]}"
                 )
+                response_bytes = ClientCertificateResponse(
+                    code=ClientCertificateStatusCode.NOT_VALID,
+                    error_msg="The certificate is invalid and could not be processed",
+                ).assemble()
+
                 self.logger.debug(
                     get_formatted_request_log(
                         response_status=ClientCertificateStatusCode.NOT_VALID,
+                        size=len(response_bytes),
                         certificate=True,
                     )
                 )
-                conn.sendall(
-                    ClientCertificateResponse(
-                        code=ClientCertificateStatusCode.NOT_VALID,
-                        error_msg="The certificate is invalid and could not be processed",
-                    ).assemble()
-                )
+                conn.sendall(response_bytes)
                 return
 
             try:
@@ -162,16 +153,6 @@ class SerpensServer:
                 return
             data = data.splitlines()[0]
             url = urlsplit(data.decode(errors="replace").strip())
-
-            if url.hostname:
-                try:
-                    ipaddress.ip_address(url.hostname)
-                    self.logger.debug(
-                        "A request was received with an IP address in the URI authority section. Client should be instructed to use a DNS name instead."
-                    )
-                except ValueError:
-                    pass
-
             path = url.path.strip("/")
 
             arguments: dict[str, Any] = {}
@@ -204,18 +185,25 @@ class SerpensServer:
                     code=PermanentFailureStatusCode.NOT_FOUND
                 )
 
+            response_bytes = response.assemble()
             self.logger.debug(
                 get_formatted_request_log(
                     response_status=response.code,
+                    size=len(response_bytes),
                     path=path,
                     query=bool(url.query),
                     certificate=bool(client_tls_cert),
                 )
             )
-            conn.sendall(response.assemble())
+            conn.sendall(response_bytes)
         finally:
             try:
                 conn.shutdown()
                 conn.close()
             except SSL.Error:
                 pass
+
+    def _path_in_directory_route(self, path: str) -> str | None:
+        for directory_route in self.directory_routes:
+            if path.startswith(directory_route.rstrip("/*")):
+                return directory_route

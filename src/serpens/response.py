@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from enum import IntEnum, StrEnum
+from enum import IntEnum
 from typing import Protocol
 from urllib.parse import urlsplit
 
@@ -56,14 +56,6 @@ class ClientCertificateStatusCode(IntEnum):
     REQUIRED = 60
     NOT_AUTHORIZED = 61
     NOT_VALID = 62
-
-
-class VirtualUserAgent(StrEnum):
-    ARCHIVING_CRAWLER = "archiver"
-    INDEXING_CRAWLER = "indexer"
-    RESEARCH_CRAWLER = "researcher"
-    WEB_PROXY = "webproxy"
-    ALL = "*"
 
 
 @dataclass
@@ -173,12 +165,6 @@ class GeminiException(Exception):
     @property
     def response(self) -> PermanentFailureResponse:
         return PermanentFailureResponse(code=self.code, error_msg=self.error_msg)
-
-
-@dataclass
-class RobotsTxtEntry:
-    user_agent: VirtualUserAgent
-    paths: list[str]
 
 
 def _sanitize_meta(meta: str) -> str:

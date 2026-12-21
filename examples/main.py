@@ -16,13 +16,12 @@ from serpens.response import (
     PermanentFailureStatusCode,
     RedirectionResponse,
     RedirectionStatusCode,
-    RobotsTxtEntry,
     SuccessResponse,
     SuccessStatusCode,
     TemporaryFailureResponse,
     TemporaryFailureStatusCode,
-    VirtualUserAgent,
 )
+from serpens.robots import RobotsTxt, RobotsTxtStatement, VirtualUserAgent
 from serpens.route import Router
 from serpens.server import SerpensServer
 
@@ -156,11 +155,17 @@ router.add_static_file(
 # If a directory is requested, Serpens will look for index.gmi or index.gemini in the requested folder
 router.add_static_directory("static-directory", dir_path="folder")
 
-# You could use add_static_file to return a robots.txt file, but since it is
-# defined in the companion specs, you can also use add_robots_txt
-router.add_robots_txt(
-    [RobotsTxtEntry(user_agent=VirtualUserAgent.WEB_PROXY, paths=["/"])]
-)
+
+# A simple robots.txt builder allows to generate a valid file
+# Mimetype should be text/plain
+@router.add("robots.txt")
+def robots():
+    robots_txt = RobotsTxt(
+        statements=[
+            RobotsTxtStatement(user_agent=VirtualUserAgent.WEB_PROXY, paths=["/"])
+        ]
+    )
+    return SuccessResponse(body=robots_txt.render(), mimetype=Mimetype("text", "plain"))
 
 
 # Serpens includes a simple gemtext generator

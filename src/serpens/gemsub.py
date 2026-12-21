@@ -29,4 +29,4 @@ class Gemsub:
                 label = f"{entry.updated.astimezone(UTC).strftime('%Y-%m-%d')} {entry.title}"
                 gemtext.add_link(url=entry.link, label=label)
 
-        return gemtext.render()
+        return gemtext.render(number_of_newlines=1)
