@@ -133,14 +133,15 @@ class SerpensServer:
                 self.logger.debug(
                     f"Received an invalid certificate from {addr[0]}:{addr[1]} (OpennSSL errnum: {getattr(conn, 'error_code', 'unknown')})"
                 )
-                response_bytes = ClientCertificateResponse(
+                response = ClientCertificateResponse(
                     code=ClientCertificateStatusCode.NOT_VALID,
                     error_msg=f"The certificate is invalid (OpenSSL errnum: {getattr(conn, 'error_code', 'unknown')})",
-                ).assemble()
+                )
+                response_bytes = response.assemble()
 
                 self.logger.debug(
                     get_formatted_request_log(
-                        response_status=ClientCertificateStatusCode.NOT_VALID,
+                        response_status=response.code,
                         size=len(response_bytes),
                         certificate=True,
                     )
@@ -149,11 +150,28 @@ class SerpensServer:
                 return
 
             try:
-                data = conn.recv(1027)
+                raw_data = conn.recv(1027)
             except SSL.SysCallError:
                 return
-            data = data.splitlines()[0]
-            url = urlsplit(data.decode(errors="replace").strip())
+            try:
+                data = raw_data.splitlines()[0]
+                url = urlsplit(data.decode().strip())
+            except UnicodeDecodeError:
+                self.logger.debug("Received a request containing non UTF-8 bytes")
+                response = PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.BAD_REQUEST
+                )
+                response_bytes = response.assemble()
+
+                self.logger.debug(
+                    get_formatted_request_log(
+                        response_status=response.code,
+                        size=len(response_bytes),
+                        certificate=client_tls_cert is not None,
+                    )
+                )
+                conn.sendall(response_bytes)
+                return
             path = url.path.strip("/")
 
             arguments: dict[str, Any] = {}
@@ -162,8 +180,13 @@ class SerpensServer:
             if client_tls_cert is not None:
                 arguments["client_tls_certificate"] = client_tls_cert.to_cryptography()
 
-            if len(data) >= 1027:
+            if len(data) >= 1025:
                 self.logger.debug("Received a URI that is too long")
+                response = PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.BAD_REQUEST
+                )
+            elif not raw_data.startswith(data + b"\r\n"):
+                self.logger.debug("Received a request that did not end with \\r\\n")
                 response = PermanentFailureResponse(
                     code=PermanentFailureStatusCode.BAD_REQUEST
                 )
@@ -171,6 +194,18 @@ class SerpensServer:
                 self.logger.debug("Received a URI containing user info or fragment")
                 response = PermanentFailureResponse(
                     code=PermanentFailureStatusCode.BAD_REQUEST
+                )
+            elif not url.scheme:
+                self.logger.debug("Received a request without a URL scheme")
+                response = PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.BAD_REQUEST
+                )
+            elif url.scheme != "gemini" or url.port not in {self.port, "", None}:
+                self.logger.debug(
+                    "Received a request for a resource this server does not serve (wrong host, port or protocol)"
+                )
+                response = PermanentFailureResponse(
+                    code=PermanentFailureStatusCode.PROXY_REQUEST_REFUSED
                 )
             elif path in self.registry:
                 try:
@@ -193,7 +228,7 @@ class SerpensServer:
                     size=len(response_bytes),
                     path=path,
                     query=bool(url.query),
-                    certificate=bool(client_tls_cert),
+                    certificate=client_tls_cert is not None,
                 )
             )
             conn.sendall(response_bytes)
