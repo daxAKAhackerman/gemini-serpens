@@ -101,9 +101,13 @@ class Router:
                             )
                             and "client_tls_certificate" not in kwargs
                         ):
-                            return ClientCertificateResponse(
-                                error_msg="A certificate is required to access this resource"
+                            error_msg = (
+                                param.annotation.__metadata__[0]
+                                if typing.get_origin(param.annotation)
+                                == typing.Annotated
+                                else "A certificate is required to access this resource"
                             )
+                            return ClientCertificateResponse(error_msg=error_msg)
 
                 return func(**arguments)
 

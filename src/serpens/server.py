@@ -35,7 +35,7 @@ class SerpensServer:
         port: int = 1965,
         certificate_path: str = "serpens.crt",
         key_path: str = "serpens.key",
-        log_level: int = logging.DEBUG,
+        log_level: int = logging.INFO,
     ) -> None:
         """Used to serve a Gemini application. The Serpens server holds all routes and function that will be used to send content to the user.
 
@@ -44,7 +44,7 @@ class SerpensServer:
             port: The port to listen on. Defaults to 1965.
             certificate_path: The path to the server certificate file, relative to this file. Defaults to 'serpens.crt'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
             key_path: The path to the servec key file, relative to this file. Defaults to 'serpens.key'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
-            log_level: By default, will generate a log line for every requested resource. This can be set to INFO instead to silence these lines.
+            log_level: By default, will only log warnings and general information (INFO). Set to DEBUG to log a line for each request received.
         """
 
         set_log_level(log_level)

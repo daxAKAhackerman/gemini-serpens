@@ -3,7 +3,10 @@ from enum import IntEnum
 from typing import Protocol
 from urllib.parse import urlsplit
 
+from serpens.gemsub import Gemsub
+from serpens.gemtext import Gemtext
 from serpens.mimes import DEFAULT_MIMETYPE, Mimetype
+from serpens.robots import RobotsTxt
 
 type ResponseStatusCode = (
     InputStatusCode
@@ -83,11 +86,6 @@ class InputResponse:
     code: InputStatusCode = InputStatusCode.BASIC_INPUT
 
     def assemble(self) -> bytes:
-        """Renders the response to bytes to be returned by an endpoint function.
-
-        Returns:
-            The response as bytes.
-        """
         response = str(self.code) + " " + _sanitize_meta(self.prompt) + "\r\n"
         return response.encode()
 
@@ -102,22 +100,27 @@ class SuccessResponse:
         mimetype: What mimetype will be used to identify the content. Defaults to text/gemini.
     """
 
-    body: str
+    body: str | Gemtext | Gemsub | RobotsTxt
     code: SuccessStatusCode = SuccessStatusCode.SUCCESS
     mimetype: Mimetype = field(default_factory=lambda: DEFAULT_MIMETYPE)
 
     def assemble(self) -> bytes:
-        """Renders the response to bytes to be returned by an endpoint function.
+        if isinstance(self.body, (Gemtext, Gemsub, RobotsTxt)):
+            body = self.body.render()
+        else:
+            body = self.body
 
-        Returns:
-            The response as bytes.
-        """
+        if isinstance(self.body, RobotsTxt):
+            mimetype = Mimetype("text", "plain")
+        else:
+            mimetype = self.mimetype
+
         response = (
             str(self.code)
             + " "
-            + _sanitize_meta(str(self.mimetype))
+            + _sanitize_meta(str(mimetype))
             + "\r\n"
-            + self.body.lstrip("\ufeff")
+            + body.lstrip("\ufeff")
         )
         return response.encode()
 
@@ -143,11 +146,6 @@ class RedirectionResponse:
         ) or "/"
 
     def assemble(self) -> bytes:
-        """Renders the response to bytes to be returned by an endpoint function.
-
-        Returns:
-            The response as bytes.
-        """
         response = str(self.code) + " " + _sanitize_meta(self.uri_reference) + "\r\n"
         return response.encode()
 
@@ -191,11 +189,6 @@ class PermanentFailureResponse:
     error_msg: str | None = None
 
     def assemble(self) -> bytes:
-        """Renders the response to bytes to be returned by an endpoint function.
-
-        Returns:
-            The response as bytes.
-        """
         response = str(self.code)
         if self.error_msg:
             response += f" {_sanitize_meta(self.error_msg)}"
@@ -217,11 +210,6 @@ class ClientCertificateResponse:
     error_msg: str | None = None
 
     def assemble(self) -> bytes:
-        """Renders the response to bytes to be returned by an endpoint function.
-
-        Returns:
-            The response as bytes.
-        """
         response = str(self.code)
         if self.error_msg:
             response += f" {_sanitize_meta(self.error_msg)}"

@@ -90,3 +90,7 @@ Then, enable it at boot with `sudo systemctl daemon-reload && sudo systemctl ena
 - [ ] Virtual hosting support
 - [ ] Preventing access when the requested host doesn't match the server
 - [ ] Proper documentation
+
+---
+
+> This repository contains no AI-generated code and was made with :heart: by [@daxAKAhackerman](https://github.com/daxAKAhackerman/)

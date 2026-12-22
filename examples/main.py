@@ -5,10 +5,8 @@ from typing import Annotated
 from serpens.gemsub import Gemsub, GemsubEntry
 from serpens.gemtext import Gemtext, HeadingLevel
 from serpens.mimes import Mimetype
-from serpens.request import ClientTLSCertificate, UserInput
+from serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
 from serpens.response import (
-    ClientCertificateResponse,
-    ClientCertificateStatusCode,
     GeminiException,
     InputResponse,
     InputStatusCode,
@@ -17,7 +15,6 @@ from serpens.response import (
     RedirectionResponse,
     RedirectionStatusCode,
     SuccessResponse,
-    SuccessStatusCode,
     TemporaryFailureResponse,
     TemporaryFailureStatusCode,
 )
@@ -28,16 +25,16 @@ from serpens.server import SerpensServer
 # Create the server instance
 # certificate_path and key_path default to serpens.crt and serpens.key, relative to this file
 # IP defaults to 127.0.0.1 and port to 1965
-# Log level defaults to INFO, so set to DEBUG if you want a log of every request and response
+# Log level defaults to INFO, so set to DEBUG if you want a log of every request
 serpens_server = SerpensServer(
     certificate_path="example.crt",
     key_path="example.key",
     ip="0.0.0.0",
-    port=1965,
     log_level=logging.DEBUG,
 )
 
-# Then create a router
+# Then create one or more routers.
+# Use them to logically group parts of you application.
 router = Router()
 
 # Add your endpoints
@@ -46,118 +43,108 @@ router = Router()
 # The parameter passed to "add" defines the URL path
 # This is the simplest example, returning a static body
 # A success response has a default code of 20 and a mimetype of text/gemini, and body is mandatory
-@router.add("success-example")
-def success_example_1():
+# A more detailed example of the gemtext generator is given further down
+@router.add("success")
+def success():
     return SuccessResponse(
-        body=Gemtext().add_text("Hello from Gemini!").render(),
-        code=SuccessStatusCode.SUCCESS,
+        body=Gemtext().add_text(text="Hello from Gemini!"),
         mimetype=Mimetype(
             type="text",
             subtype="gemini",
-            parameters={"lang": ["en"], "charset": ["utf-8"]},
+            parameters={"lang": ["en"]},
         ),
     )
 
 
-# An input response has a default code of 10, and prompt is mandatory
-@router.add("input-example")
-def input_example_1():
-    return InputResponse(prompt="Give me data", code=InputStatusCode.BASIC_INPUT)
-
-
-# A redirection response has a default code of 30, and uri_reference is mandatory
-# As per spec, URI can be absolute or relative, and parameters are stripped
-@router.add("redirection-example")
-def redirection_example1():
-    return RedirectionResponse(
-        uri_reference="/some/path", code=RedirectionStatusCode.TEMPORARY_REDIRECTION
-    )
-
-
-# A temporary failure response has a default code of 40, and error_msg is optional
-@router.add("temp-failure-example")
-def temp_failure_example1():
-    return TemporaryFailureResponse(
-        code=TemporaryFailureStatusCode.UNSPECIFIED, error_msg="ohno"
-    )
-
-
-# A permanent failure response has a default code of 50, and error_msg is optional
-@router.add("perm-failure-example")
-def perm_failure_example1():
-    return PermanentFailureResponse(
-        code=PermanentFailureStatusCode.GENERAL, error_msg="ohno"
-    )
-
-
-# A client certificate response has a default code of 60, and error_msg is optional
-@router.add("client-cert-example")
-def client_cert_example1():
-    return ClientCertificateResponse(
-        code=ClientCertificateStatusCode.REQUIRED, error_msg="ohno"
-    )
-
-
-# Accessing user input can be done by adding a parameter typed with "UserInput"
+# Accessing user input can be done by adding a parameter typed with "UserInput" or "SensitiveUserInput"
 # Making it required will send an InputResponse if it is missing
 # You can use the bare type to use a generic prompt, or an annotated type to customize the prompt
 @router.add("input-required")
-def input_response_example2(my_input: Annotated[UserInput, "My cool custom prompt"]):
+def input_required(my_input: Annotated[UserInput, "My cool custom prompt"]):
     return SuccessResponse(body=f"my_input is defined for sure: {my_input.data}")
 
 
 # Making it optional will not prompt the user when missing
 @router.add("input-optional")
-def input_response_example3(my_input: UserInput | None = None):
+def input_optional(my_input: SensitiveUserInput | None = None):
     if not my_input:
-        return InputResponse(prompt="Input was missing, please provide")
+        return InputResponse(
+            prompt="Input was missing, please provide it:",
+            code=InputStatusCode.SENSITIVE_INPUT,
+        )
     return SuccessResponse(body=f"Thanks for the input: {my_input.data}")
 
 
-# Client certificates work the same way. Simply add a parameter typed with "ClientTLSCertificate"
-# Making it required will send a ClientCertificateResponse if it is missing, and making it optinal will not
+# A redirection response has a default code of 30, and uri_reference is mandatory
+# As per spec, URI can be absolute or relative, and parameters and fragments are stripped
+@router.add("redirection")
+def redirection():
+    return RedirectionResponse(
+        uri_reference="gemini://geminiprotocol.net",
+        code=RedirectionStatusCode.PERMANENT_REDIRECTION,
+    )
+
+
+# A temporary failure response has a default code of 40, and error_msg is optional
+@router.add("temp-failure")
+def temp_failure():
+    return TemporaryFailureResponse(
+        error_msg="ohno", code=TemporaryFailureStatusCode.SLOW_DOWN
+    )
+
+
+# A permanent failure response has a default code of 50, and error_msg is optional
+@router.add("perm-failure")
+def perm_failure():
+    return PermanentFailureResponse(
+        error_msg="ohno", code=PermanentFailureStatusCode.BAD_REQUEST
+    )
+
+
+# Client certificates work the same way as user input. Simply add a parameter typed with "ClientTLSCertificate"
+# Making it required will send a ClientCertificateResponse if it is missing, and making it optional will not
 # The raw X509 object can be accessed using the .certificate property, but you can also use the
 # few convenience attributes and methods if you want
 @router.add("client-cert-required")
-def client_cert_example2(my_cert: ClientTLSCertificate):
+def client_cert_required(
+    my_cert: Annotated[ClientTLSCertificate, "My custom error message"],
+):
     cert_info = [
         my_cert.common_name,
         str(my_cert.not_after),
         str(my_cert.not_before),
         my_cert.fingerprint,
     ]
-    cert_info = [i for i in cert_info if i]
 
-    return SuccessResponse(Gemtext().add_list(cert_info).render())
+    return SuccessResponse(body=Gemtext().add_list(cert_info))
 
 
 # Raising a GeminiException is another way to return a permanent failure response
 # As with the response class, parameters are optional
 # This is handy for returning errors without having to bubble up a return code yourself
-@router.add("raising-exception")
-def perm_failure_example2():
-    raise GeminiException(code=PermanentFailureStatusCode.GENERAL, error_msg="ohno")
+@router.add("exception")
+def exception():
+    raise GeminiException(code=PermanentFailureStatusCode.GONE, error_msg="ohno")
 
 
-# Single static files can be returned using the "add_static_file" method
+# Single static files can be returned using the "add_static" method by itself
 # If the mimetype is not specified, it will be infered from the extension
 # If it still cannot be determined, it will fallback to text/gemini
 router.add_static(
-    "",
-    path="my_file.gmi",
+    "",  # This mounts the route at the root of the application
+    path="index.gmi",
     mimetype=Mimetype(type="text", subtype="gemini", parameters={"lang": ["en"]}),
 )
 
-# Static files can be served from a static directory using the "add_static_directory" medhod
-# However, if you plan to make a "static only" capsule using exclusively this method, I would
-# recommend instead to look for a framework that is optimized for serving static content
+# Static files can be served from a static directory using the same medhod
 # You can pass "mimetype" to override the mimetype of all files served by this path
+# If you don't provide it, the behavior is the same as the example above
 # If a directory is requested, Serpens will look for index.gmi or index.gemini in the requested folder
-router.add_static("static-directory", path="folder")
+router.add_static("directory", path="static")
 
 
 # A simple robots.txt builder allows to generate a valid file
-# Mimetype should be text/plain
+# Mimetype will automatically be set to text/plain, as per spec
 @router.add("robots.txt")
 def robots():
     robots_txt = RobotsTxt(
@@ -165,12 +152,13 @@ def robots():
             RobotsTxtStatement(user_agent=VirtualUserAgent.WEB_PROXY, paths=["/"])
         ]
     )
-    return SuccessResponse(body=robots_txt.render(), mimetype=Mimetype("text", "plain"))
+    return SuccessResponse(body=robots_txt)
 
 
 # Serpens includes a simple gemtext generator
 # Text elements will be joined with two newlines by default
-# You can change the number of newlines when calling the render method
+# You can change the number of newlines when calling the render method yourself instead of directly
+# passing the Gemtext object to the body of the success response
 @router.add("gemtext-generator")
 def gemtext_generator():
     gemtext = (
@@ -193,14 +181,14 @@ def gemtext_generator():
             alt_text="Is this a Tamagonion?",
         )
     )
-    return SuccessResponse(body=gemtext.render(number_of_newlines=2))
+    return SuccessResponse(body=gemtext.render(number_of_newlines=1))
 
 
 # You can also create gemsub pages dynamically
 # Entries are sorted so that the latest post is at the top
 # Only the gemsub subtitle is optional, as per spec
-@router.add("gemsub-example")
-def gemsub_example():
+@router.add("gemsub")
+def gemsub():
     gemsub_entries = [
         GemsubEntry(
             title="My first gemlog post!",
@@ -216,12 +204,13 @@ def gemsub_example():
     gemsub = Gemsub(
         title="My gemlog", subtitle="Hey, that's pretty good", entries=gemsub_entries
     )
-    return SuccessResponse(body=gemsub.render())
+    return SuccessResponse(body=gemsub)
 
 
-# Mount the router to the app
-# "path" is optional, but can be specified to prefix all paths on a router
-serpens_server.mount(router, path="")
+# Once you're done with creating your endpoints, mount the router onto the app
+# You can optionally specify a "path" argument if you want to mount the content of the router
+# to a common path prefix (like mounting all administrative endpoints to "admin/...")
+serpens_server.mount(router)
 
 # Run the server!
 serpens_server.run()
