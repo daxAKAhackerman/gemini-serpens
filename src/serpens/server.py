@@ -35,8 +35,18 @@ class SerpensServer:
         port: int = 1965,
         certificate_path: str = "serpens.crt",
         key_path: str = "serpens.key",
-        log_level: int = logging.INFO,
+        log_level: int = logging.DEBUG,
     ) -> None:
+        """Used to serve a Gemini application. The Serpens server holds all routes and function that will be used to send content to the user.
+
+        Args:
+            ip: The IP address to listen on. Defaults to 127.0.0.1.
+            port: The port to listen on. Defaults to 1965.
+            certificate_path: The path to the server certificate file, relative to this file. Defaults to 'serpens.crt'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
+            key_path: The path to the servec key file, relative to this file. Defaults to 'serpens.key'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
+            log_level: By default, will generate a log line for every requested resource. This can be set to INFO instead to silence these lines.
+        """
+
         set_log_level(log_level)
         self.logger = get_logger()
         self.ip = ip
@@ -77,6 +87,12 @@ class SerpensServer:
         return True
 
     def mount(self, router: Router, path: str = "") -> None:
+        """Mounts a router on the server. All paths contained in the router will become available in the app.
+
+        Args:
+            router: The router to mount on the app.
+            path: A prefix to add to all paths contained within the router.
+        """
         path = path.strip("/")
         for route, func in router.registry.items():
             if path:
@@ -85,6 +101,7 @@ class SerpensServer:
                 self.registry[route] = func
 
     def run(self) -> None:
+        """Starts the Gemini server."""
         self.logger.info(f"Starting Serpens server on {self.ip}:{self.port}...")
         self.directory_routes = {i for i in self.registry if i.endswith("/*")}
 

@@ -3,6 +3,14 @@ from dataclasses import dataclass
 
 @dataclass
 class Mimetype:
+    """Allows building mimetypes to be used in success responses. Cast it to a string to get the text representation of the mimetype.
+
+    Args:
+        type: The first part of the mimetype (e.g. 'text').
+        subtype: The second part of the mimetype (e.g. 'plain').
+        parameters: Optinal parameters of the mimetype (e.g. 'lang=\"en,fr\"').
+    """
+
     type: str
     subtype: str
     parameters: dict[str, list[str]] | None = None

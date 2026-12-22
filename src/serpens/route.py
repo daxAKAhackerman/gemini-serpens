@@ -25,11 +25,18 @@ class Router:
     registry: dict[str, Callable[..., Response]]
 
     def __init__(self) -> None:
+        """Logically regroups Gemini endpoints together. These can then be mounted on the server (with or without a path prefix) so that they can be served when requested by the user."""
         self.registry = {}
 
     def add(
         self, route: str
     ) -> Callable[[Callable[..., Response]], Callable[..., Response]]:
+        """Use this as a decorator to endpoint functions. Each endpoint function will be registered to to specified URL to be accessed by the user.
+
+        Args:
+            route: The path that the user must request to access this resource.
+        """
+
         def inner(func: Callable[..., Response]) -> Callable[..., Response]:
 
             @wraps(func)
@@ -109,6 +116,13 @@ class Router:
     def add_static(
         self, route: str, path: str, mimetype: Mimetype | None = None
     ) -> None:
+        """While the 'add' method allows to bind a function to a route, the 'add_static' method allows to serve static content from disk. This can be a single file, or a directory. The latter will apply sanitization and validations on the requested path to prevent path traversal.
+
+        Args:
+            route: The path that the user must request to access this resource. When the 'path' argument is a directory, this route will act as a prefix.
+            path: The path to the file or directory (relative to this file) which should be served to the user.
+            mimetype: When specified, this mimetype will be sent for all files served by this route. When unspecified, will try to guess the mimetype based on the file extension. If the mimetype cannot be guessed, it will fallback to text/gemini.
+        """
         resolved_path = pathlib.Path(path).resolve()
 
         if resolved_path.is_dir():

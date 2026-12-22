@@ -7,6 +7,12 @@ from cryptography.x509.oid import NameOID
 
 
 class UserInput:
+    """Represents user input received in the query part of the request URL. The data is URL decoded and joined using CRLF.
+
+    Attributes:
+        data: The actual user input text that was received.
+    """
+
     data: str
 
     def __init__(self, data: str) -> None:
@@ -14,10 +20,24 @@ class UserInput:
 
 
 class SensitiveUserInput(UserInput):
-    pass
+    """Represents sensitive user input received in the query part of the request URL. The data is URL decoded and joined using CRLF.
+
+    Attributes:
+        data: The actual sensitive user input text that was received.
+    """
 
 
 class ClientTLSCertificate:
+    """Represents a client TLS certificate, if attached to the request.
+
+    Attributes:
+        certificate: The raw cryptography.x509.Certificate object.
+        common_name: The common name attached to the certificate. Should technically always be present. Note that this is arbitraty user input and should be treated as such.
+        not_after: The expiration of the certificate. Should technically always be present.
+        not_before: The date at which the certificate becomes valid. Should technically always be present.
+        fingerprint: The SHA384 fingerprint of the certificate. Use this to identify the user.
+    """
+
     certificate: Certificate
     common_name: str | None = None
     not_after: datetime | None = None
