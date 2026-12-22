@@ -1,21 +1,91 @@
 # Gemini Serpens
 
-A Python framework to create dynamic [Gemini](https://geminiprotocol.net/) servers. 
+A Python framework to create dynamic [Gemini](https://geminiprotocol.net/) applications, inspired by [FastAPI](https://fastapi.tiangolo.com/). 
 
 ## Features
 
-- 
+- Decorator pattern that makes creating application endpoints super simple
+- TCP connections handled in separate threads
+- Application routers that can be mounted using prefixes
+- Simple handling of client TLS certificates and user input using function arguments and typing
+- Support for serving static files and directories
+- Permanent failure responses can be returned to the user by raising exceptions
+- Classes to easily generate main content (e.g. gemtext and mimetypes) and companion specs content (robots.txt and gemsub)
+- Certificate generation utility
+- And more (probably)!
+
+## Why
+
+While most Gemini servers focus on serving static content, some of them do support CGI (as well as SCGI and FastCGI). However, I felt that a Python framework using 'FastAPI-like' patterns would be simpler and less intimidating for newcomers. If you want more details, come visit my Gemini capsule at [gemini://gemini.hackerman.ca/]!
 
 ## Installation
 
+```bash
+# Install Serpens
+$ pip install gemini-serpens
+```
 
+## Documentation
 
-## Documentation through examples
-
-Gemini being a rather simple protocol, pretty much all of the features fit in an example file that can be found here. 
+The module is typed and contains docstring, but I might eventually create an actual doc. In the meantime, Gemini being a rather simple protocol, pretty much all of the features fit in an example file that can be found [here](examples/main.py). 
 
 ## Generating certificates
 
 While certificates can be generated using OpenSSL or other similar software, a small CLI is available in Serpens to help you do just that.
 
+```
+usage: generate-certificate [-h] [-n NAME] --hostname HOSTNAME [-a ALT_NAME] -l LIFETIME
 
+Generates self-signed certificate to be used by the Gemini server
+
+options:
+  -h, --help            show this help message and exit
+  -n, --name NAME       the name to give to generated files (<name>.crt and <name>.key) (default:
+                        serpens)
+  --hostname HOSTNAME   the name of the server (IP or DNS) (e.g. mycapsule.hackerman.ca)
+  -a, --alt-name ALT_NAME
+                        the subject alternative name (IP or DNS) to attach to the certificate (can be
+                        specified multiple times)
+  -l, --lifetime LIFETIME
+                        the lifetime in days of the certificate
+
+Hack the planet!
+```
+
+
+## systemd setup
+
+On a UNIX system, the simplest way to run a Serpens server is through systemd. Just create a folder, spin up a virtual environment, install Serpens and create your app. Then create a file such as `/etc/systemd/system/gemini-serpens.service` with the following content:
+
+```
+[Unit]
+Description=Gemini Serpens server
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/my-gemini-app
+
+ExecStart=/opt/my-gemini-app/.venv/bin/python main.py
+
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then, enable it at boot with `sudo systemctl daemon-reload && sudo systemctl enable gemini-serpens.service` and start it with `sudo systemctl start gemini-serpens.service`!
+
+## Roadmap
+
+[ ] IPv6 support
+[ ] Allow setting a maximum number of threads
+[ ] Configurable rate limiting
+[ ] Virtual hosting support
+[ ] Preventing access when the requested host doesn't match the server
