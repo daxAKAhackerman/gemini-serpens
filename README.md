@@ -84,8 +84,9 @@ Then, enable it at boot with `sudo systemctl daemon-reload && sudo systemctl ena
 
 ## Roadmap
 
-[ ] IPv6 support
-[ ] Allow setting a maximum number of threads
-[ ] Configurable rate limiting
-[ ] Virtual hosting support
-[ ] Preventing access when the requested host doesn't match the server
+- [ ] IPv6 support
+- [ ] Allow setting a maximum number of threads
+- [ ] Configurable rate limiting
+- [ ] Virtual hosting support
+- [ ] Preventing access when the requested host doesn't match the server
+- [ ] Proper documentation
