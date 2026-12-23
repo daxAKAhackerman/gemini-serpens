@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from gemini_serpens.gemsub import Gemsub
 from gemini_serpens.gemtext import Gemtext
-from gemini_serpens.mimes import DEFAULT_MIMETYPE, Mimetype
+from gemini_serpens.mimetype import DEFAULT_MIMETYPE, Mimetype
 from gemini_serpens.robots import RobotsTxt
 
 type ResponseStatusCode = (
