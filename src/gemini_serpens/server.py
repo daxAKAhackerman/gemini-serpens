@@ -9,8 +9,8 @@ from urllib.parse import urlsplit
 
 from OpenSSL import SSL, crypto
 
-from serpens.logging import get_formatted_request_log, get_logger, set_log_level
-from serpens.response import (
+from gemini_serpens.logging import get_formatted_request_log, get_logger, set_log_level
+from gemini_serpens.response import (
     ClientCertificateResponse,
     ClientCertificateStatusCode,
     GeminiException,
@@ -18,7 +18,7 @@ from serpens.response import (
     PermanentFailureStatusCode,
     Response,
 )
-from serpens.route import Router
+from gemini_serpens.route import Router
 
 
 class SerpensServer:

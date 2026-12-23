@@ -3,10 +3,10 @@ from enum import IntEnum
 from typing import Protocol
 from urllib.parse import urlsplit
 
-from serpens.gemsub import Gemsub
-from serpens.gemtext import Gemtext
-from serpens.mimes import DEFAULT_MIMETYPE, Mimetype
-from serpens.robots import RobotsTxt
+from gemini_serpens.gemsub import Gemsub
+from gemini_serpens.gemtext import Gemtext
+from gemini_serpens.mimes import DEFAULT_MIMETYPE, Mimetype
+from gemini_serpens.robots import RobotsTxt
 
 type ResponseStatusCode = (
     InputStatusCode

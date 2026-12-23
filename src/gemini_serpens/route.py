@@ -7,8 +7,8 @@ from functools import wraps
 
 from cryptography.x509 import Certificate
 
-from serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
-from serpens.response import (
+from gemini_serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
+from gemini_serpens.response import (
     DEFAULT_MIMETYPE,
     ClientCertificateResponse,
     InputResponse,

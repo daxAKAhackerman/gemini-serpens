@@ -1,5 +1,5 @@
 [project]
-name = "serpens"
+name = "gemini-serpens"
 version = "1.0.0"
 description = "A Python framework to create dynamic Gemini applications, inspired by FastAPI."
 readme = "README.md"
@@ -14,4 +14,4 @@ requires = ["uv_build>=0.12.3,<0.13.0"]
 build-backend = "uv_build"
 
 [project.scripts]
-generate-certificate = "serpens.generate_certificate:main"
+generate-certificate = "gemini_serpens.generate_certificate:main"

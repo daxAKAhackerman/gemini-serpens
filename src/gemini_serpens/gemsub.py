@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from serpens.gemtext import Gemtext, HeadingLevel
+from gemini_serpens.gemtext import Gemtext, HeadingLevel
 
 
 @dataclass
