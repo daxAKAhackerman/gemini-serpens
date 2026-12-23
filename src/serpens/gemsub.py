@@ -21,7 +21,7 @@ class GemsubEntry:
 
 @dataclass
 class Gemsub:
-    """Allows building the contents of a gemsub page. Pass the return value of its render method to a success response body.
+    """Allows building the contents of a gemsub page. Pass it to a success response body.
 
     Args:
         title: The title of the gemsub. Will use top level heading.
@@ -34,11 +34,6 @@ class Gemsub:
     entries: list[GemsubEntry] | None = None
 
     def render(self) -> str:
-        """Renders the gemsub to string to be used in a success response.
-
-        Returns:
-            The gemsub as a string, separated with single CRLFs.
-        """
         gemtext = Gemtext().add_heading(level=HeadingLevel.HEADING, text=self.title)
 
         if self.subtitle:

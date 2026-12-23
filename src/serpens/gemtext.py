@@ -13,7 +13,7 @@ class HeadingLevel(IntEnum):
 
 @dataclass
 class Gemtext:
-    """Allows building gemtext. Each method returns 'self' so that they can be chained. Pass the return value of its render method to a success response body."""
+    """Allows building gemtext. Each method returns 'self' so that they can be chained. Pass it (or the return value of its render method) to a success response body."""
 
     _text: list[str] = field(default_factory=list)
 

@@ -36,11 +36,6 @@ class RobotsTxt:
     statements: list[RobotsTxtStatement]
 
     def render(self) -> str:
-        """Renders the robots.txt file to string to be used in a success response.
-
-        Returns:
-            The robots.txt file as a string.
-        """
         content = ""
         for statement in self.statements:
             content += f"User-Agent: {statement.user_agent}\r\n"

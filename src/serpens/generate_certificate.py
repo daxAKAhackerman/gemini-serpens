@@ -1,6 +1,8 @@
 import argparse
 import ipaddress
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -63,16 +65,27 @@ def generate_certificates(
     alt_names: set[str],
     lifetime_in_days: int,
 ) -> None:
+    key_file_name = Path(f"{file_name}.key")
+    crt_file_name = Path(f"{file_name}.crt")
+
+    if key_file_name.is_file():
+        print(f"[!] Key file '{key_file_name}' already exists, aborting...")
+        sys.exit(1)
+
+    if crt_file_name.is_file():
+        print(f"[!] Certificate file '{crt_file_name}' already exists, aborting...")
+        sys.exit(1)
+
     key = ec.generate_private_key(ec.SECP384R1())
-    with open(f"{file_name}.key", "wb") as f:
+    with open(key_file_name, "wb") as f:
         f.write(
             key.private_bytes(
                 encoding=serialization.Encoding.PEM,
-                format=serialization.PrivateFormat.TraditionalOpenSSL,
+                format=serialization.PrivateFormat.PKCS8,
                 encryption_algorithm=serialization.NoEncryption(),
             )
         )
-    print(f"[+] Private key written to {file_name}.key")
+    print(f"[+] Private key written to {key_file_name}")
 
     subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hostname)])
     cert = (
@@ -87,9 +100,9 @@ def generate_certificates(
         .sign(key, hashes.SHA384())
     )
 
-    with open(f"{file_name}.crt", "wb") as f:
+    with open(crt_file_name, "wb") as f:
         f.write(cert.public_bytes(serialization.Encoding.PEM))
-    print(f"[+] Public key written to {file_name}.crt")
+    print(f"[+] Public key written to {crt_file_name}")
 
 
 def get_san_value(names: set[str]) -> x509.SubjectAlternativeName:

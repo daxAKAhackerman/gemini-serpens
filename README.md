@@ -16,7 +16,7 @@ A Python framework to create dynamic [Gemini](https://geminiprotocol.net/) appli
 
 ## Why
 
-While most Gemini servers focus on serving static content, some of them do support CGI (as well as SCGI and FastCGI). However, I felt that a Python framework using 'FastAPI-like' patterns would be simpler and less intimidating for newcomers. If you want more details, come visit my Gemini capsule at [gemini://gemini.hackerman.ca/]!
+While most Gemini servers focus on serving static content, some of them do support CGI (as well as SCGI and FastCGI). However, I felt that a Python framework using 'FastAPI-like' patterns would be simpler and less intimidating for newcomers. If you want more details, or if you want to see an example application, come visit my Gemini capsule at [gemini://gemini.hackerman.ca/]!
 
 ## Installation
 

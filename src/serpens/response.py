@@ -26,7 +26,7 @@ class Response(Protocol):
 
 
 class InputStatusCode(IntEnum):
-    """Represents the status codes used to request input to the user."""
+    """Represents the status codes used to request input from the user."""
 
     BASIC_INPUT = 10
     SENSITIVE_INPUT = 11
@@ -229,7 +229,7 @@ class GeminiException(Exception):
         *args: tuple,
         **kwargs: dict,
     ) -> None:
-        """Raising a this exception anywhere in an application route an letting it bubble up will return a permanent failure response to the user. Use this to easily convey errors when in a deeply nested context.
+        """Raising this exception anywhere in an application route and letting it bubble up will return a permanent failure response to the user. Use this to easily convey errors when in a deeply nested context.
 
         Args:
             code: Which type of permanent failure response to send. Defaults to a general failure response.

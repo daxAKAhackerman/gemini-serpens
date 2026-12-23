@@ -25,13 +25,13 @@ class Router:
     registry: dict[str, Callable[..., Response]]
 
     def __init__(self) -> None:
-        """Logically regroups Gemini endpoints together. These can then be mounted on the server (with or without a path prefix) so that they can be served when requested by the user."""
+        """Logically groups Gemini endpoints together. These can then be mounted on the server (with or without a path prefix) so that they can be served when requested by the user."""
         self.registry = {}
 
     def add(
         self, route: str
     ) -> Callable[[Callable[..., Response]], Callable[..., Response]]:
-        """Use this as a decorator to endpoint functions. Each endpoint function will be registered to to specified URL to be accessed by the user.
+        """Use this as a decorator to endpoint functions. Each endpoint function will be registered to the specified URL to be accessed by the user.
 
         Args:
             route: The path that the user must request to access this resource.
