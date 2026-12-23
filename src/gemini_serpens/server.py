@@ -96,7 +96,7 @@ class SerpensServer:
         path = path.strip("/")
         for route, func in router.registry.items():
             if path:
-                self.registry[path + "/" + route] = func
+                self.registry[f"{path}/{route}".rstrip("/")] = func
             else:
                 self.registry[route] = func
 
