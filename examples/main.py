@@ -2,9 +2,10 @@ import logging
 from datetime import datetime
 from typing import Annotated
 
+from gemini_serpens import Router, SerpensServer
 from gemini_serpens.gemsub import Gemsub, GemsubEntry
 from gemini_serpens.gemtext import Gemtext, HeadingLevel
-from gemini_serpens.mimes import Mimetype
+from gemini_serpens.mimetype import Mimetype
 from gemini_serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
 from gemini_serpens.response import (
     GeminiException,
@@ -19,8 +20,6 @@ from gemini_serpens.response import (
     TemporaryFailureStatusCode,
 )
 from gemini_serpens.robots import RobotsTxt, RobotsTxtStatement, VirtualUserAgent
-from gemini_serpens.route import Router
-from gemini_serpens.server import SerpensServer
 
 # Create the server instance
 # certificate_path and key_path default to serpens.crt and serpens.key, relative to this file
