@@ -90,6 +90,9 @@ Then, enable it at boot with `sudo systemctl daemon-reload && sudo systemctl ena
 - [ ] Virtual hosting support
 - [ ] Preventing access when the requested host doesn't match the server
 - [ ] Proper documentation
+- [ ] Worker threads to execute async tasks
+- [ ] Scheduler threads to run periodic tasks
+- [ ] Request and response middlewares
 
 ---
 
