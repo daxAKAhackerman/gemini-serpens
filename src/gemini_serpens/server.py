@@ -108,11 +108,13 @@ class SerpensServer:
         Args:
             router: The router to mount on the app.
             path: A prefix to add to all paths contained within the router.
-            vhost: The virtual host on which to mount the router. By default, paths are mounted on the "*" virtual host and are therefore available through any hostname.
+            vhost: The virtual host on which to mount the router. By default, paths are mounted on the "*" virtual host and are therefore available through any hostname that are not explicitly registered.
         """
 
         if vhost not in self.registry.vhosts:
-            self.logger.error(f"Tried to mount router on non-existing '{vhost}' vhost")
+            self.logger.error(
+                f"Tried to mount router on non-existing '{vhost}' vhost. Did you call 'add_vhost' before mounting?"
+            )
             sys.exit(1)
 
         path = path.strip("/")

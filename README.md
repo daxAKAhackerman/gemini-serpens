@@ -7,6 +7,7 @@ A Python framework to create dynamic [Gemini](https://geminiprotocol.net/) appli
 - Decorator pattern that makes creating application endpoints super simple
 - TCP connections handled in separate threads
 - Application routers that can be mounted using prefixes
+- Support for virtual hosting allowing to serve different apps based on the requested hostname
 - Simple handling of client TLS certificates and user input using function arguments and typing
 - Support for serving static files and directories
 - Permanent failure responses can be returned to the user by raising exceptions

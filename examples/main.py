@@ -27,7 +27,7 @@ serpens_server.mount(router=example_router)
 
 # If you want to serve different content based on the hostname that was requested (virtual hosting),
 # add the vhost with "add_vhost". Then, mount a router on it.
-# In this example, the endpoints registerd on the vhost_router will only be accessible through the hostname
+# In this example, the endpoints registered on the vhost_router will only be accessible through the hostname
 # "127.0.0.1", not through any other such as "localhost".
 serpens_server.add_vhost("127.0.0.1")
 serpens_server.mount(router=vhost_router, vhost="127.0.0.1")
