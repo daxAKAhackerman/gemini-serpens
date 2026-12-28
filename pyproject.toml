@@ -15,3 +15,6 @@ build-backend = "uv_build"
 
 [project.scripts]
 generate-certificate = "gemini_serpens.generate_certificate:main"
+
+[tool.pyright]
+extraPaths = ["example"]

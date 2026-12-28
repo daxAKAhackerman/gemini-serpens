@@ -1,8 +1,10 @@
 import logging
+import pathlib
 import socket
 import sys
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from logging import Logger
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,10 +23,20 @@ from gemini_serpens.response import (
 from gemini_serpens.route import Router
 
 
+@dataclass
+class VirtualHost:
+    routes: dict[str, Callable[..., Response]] = field(default_factory=dict)
+    directory_routes: set[str] = field(default_factory=set)
+
+
+@dataclass
+class Registry:
+    vhosts: dict[str, VirtualHost] = field(default_factory=dict)
+
+
 class SerpensServer:
     context: SSL.Context
-    registry: dict[str, Callable[..., Response]]
-    directory_routes: set[str]
+    registry: Registry
     ip: str
     port: int
     logger: Logger
@@ -42,8 +54,8 @@ class SerpensServer:
         Args:
             ip: The IP address to listen on. Defaults to 127.0.0.1.
             port: The port to listen on. Defaults to 1965.
-            certificate_path: The path to the server certificate file, relative to this file. Defaults to 'serpens.crt'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
-            key_path: The path to the servec key file, relative to this file. Defaults to 'serpens.key'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
+            certificate_path: The path to the server certificate file. Defaults to 'serpens.crt'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
+            key_path: The path to the server key file. Defaults to 'serpens.key'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
             log_level: By default, will only log warnings and general information (INFO). Set to DEBUG to log a line for each request received.
         """
 
@@ -55,17 +67,21 @@ class SerpensServer:
         try:
             self.context.use_certificate_file(certificate_path)
         except SSL.Error:
-            self.logger.error(f"Unable to read certificate '{certificate_path}'")
+            self.logger.error(
+                f"Unable to read certificate '{pathlib.Path(certificate_path).resolve()}'"
+            )
             sys.exit(1)
         try:
             self.context.use_privatekey_file(key_path)
         except SSL.Error:
-            self.logger.error(f"Unable to read key '{key_path}'")
+            self.logger.error(
+                f"Unable to read key '{pathlib.Path(key_path).resolve()}'"
+            )
             sys.exit(1)
         self.context.set_verify(SSL.VERIFY_PEER, self._callback_func)
         self.context.set_min_proto_version(SSL.TLS1_3_VERSION)
-        self.registry = {}
-        self.directory_routes = set()
+        self.registry = Registry()
+        self.registry.vhosts["*"] = VirtualHost()
 
     @staticmethod
     def _callback_func(
@@ -86,24 +102,34 @@ class SerpensServer:
 
         return True
 
-    def mount(self, router: Router, path: str = "") -> None:
+    def mount(self, router: Router, path: str = "", vhost: str = "*") -> None:
         """Mounts a router on the server. All paths contained in the router will become available in the app.
 
         Args:
             router: The router to mount on the app.
             path: A prefix to add to all paths contained within the router.
+            vhost: The virtual host on which to mount the router. By default, paths are mounted on the "*" virtual host and are therefore available through any hostname.
         """
+
+        if vhost not in self.registry.vhosts:
+            self.logger.error(f"Tried to mount router on non-existing '{vhost}' vhost")
+            sys.exit(1)
+
         path = path.strip("/")
         for route, func in router.registry.items():
             if path:
-                self.registry[f"{path}/{route}".rstrip("/")] = func
+                self.registry.vhosts[vhost].routes[f"{path}/{route}".rstrip("/")] = func
             else:
-                self.registry[route] = func
+                self.registry.vhosts[vhost].routes[route] = func
 
     def run(self) -> None:
         """Starts the Gemini server."""
         self.logger.info(f"Starting Serpens server on {self.ip}:{self.port}...")
-        self.directory_routes = {i for i in self.registry if i.endswith("/*")}
+
+        for vhost in self.registry.vhosts:
+            self.registry.vhosts[vhost].directory_routes = {
+                i for i in self.registry.vhosts[vhost].routes if i.endswith("/*")
+            }
 
         bindsocket = socket.socket()
         bindsocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -190,8 +216,12 @@ class SerpensServer:
                 conn.sendall(response_bytes)
                 return
             path = url.path.strip("/")
+            if url.hostname and url.hostname in self.registry.vhosts:
+                vhost = url.hostname
+            else:
+                vhost = "*"
 
-            arguments: dict[str, Any] = {}
+            arguments: dict[str, Any] = {"hostname": url.hostname}
             if url.query:
                 arguments["user_input"] = url.query
             if client_tls_cert is not None:
@@ -224,13 +254,13 @@ class SerpensServer:
                 response = PermanentFailureResponse(
                     code=PermanentFailureStatusCode.PROXY_REQUEST_REFUSED
                 )
-            elif path in self.registry:
+            elif path in self.registry.vhosts[vhost].routes:
                 try:
-                    response = self.registry[path](**arguments)
+                    response = self.registry.vhosts[vhost].routes[path](**arguments)
                 except GeminiException as e:
                     response = e.response
-            elif directory_route := self._path_in_directory_route(path):
-                response = self.registry[directory_route](
+            elif directory_route := self._path_in_directory_route(path, vhost):
+                response = self.registry.vhosts[vhost].routes[directory_route](
                     path=path.replace(directory_route.rstrip("/*"), "").lstrip("/")
                 )
             else:
@@ -256,7 +286,15 @@ class SerpensServer:
             except SSL.Error:
                 pass
 
-    def _path_in_directory_route(self, path: str) -> str | None:
-        for directory_route in self.directory_routes:
+    def _path_in_directory_route(self, path: str, vhost: str) -> str | None:
+        for directory_route in self.registry.vhosts[vhost].directory_routes:
             if path.startswith(directory_route.rstrip("/*")):
                 return directory_route
+
+    def add_vhost(self, hostname: str) -> None:
+        """Add a new virtual host on this server. This needs to be called before mounting a router on a specific virtual host (except the default virtual host).
+
+        Args:
+            hostname: The hostname of the new virtual host to create.
+        """
+        self.registry.vhosts[hostname] = VirtualHost()

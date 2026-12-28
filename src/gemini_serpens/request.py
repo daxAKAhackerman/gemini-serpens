@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import unquote
 
@@ -56,3 +57,14 @@ class ClientTLSCertificate:
     @property
     def fingerprint(self) -> str:
         return self.certificate.fingerprint(SHA384()).hex()
+
+
+@dataclass
+class Hostname:
+    """Represents the hostname portion of the Gemini URL present in the request.
+
+    Attributes:
+        name: The hostname.
+    """
+
+    name: str

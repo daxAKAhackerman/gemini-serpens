@@ -84,11 +84,10 @@ Then, enable it at boot with `sudo systemctl daemon-reload && sudo systemctl ena
 
 ## Roadmap
 
+- [X] Virtual hosting support
 - [ ] IPv6 support
 - [ ] Allow setting a maximum number of threads
 - [ ] Configurable rate limiting
-- [ ] Virtual hosting support
-- [ ] Preventing access when the requested host doesn't match the server
 - [ ] Proper documentation
 - [ ] Worker threads to execute async tasks
 - [ ] Scheduler threads to run periodic tasks
