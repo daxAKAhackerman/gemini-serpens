@@ -1,13 +1,20 @@
 import inspect
 import mimetypes
 import pathlib
+import sys
 import typing
 from collections.abc import Callable
 from functools import wraps
 
 from cryptography.x509 import Certificate
 
-from gemini_serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
+from gemini_serpens.logging import get_logger
+from gemini_serpens.request import (
+    ClientTLSCertificate,
+    Hostname,
+    SensitiveUserInput,
+    UserInput,
+)
 from gemini_serpens.response import (
     DEFAULT_MIMETYPE,
     ClientCertificateResponse,
@@ -52,6 +59,9 @@ class Router:
                     )
                     param_is_client_tls_certificate = self._param_is_of_type(
                         param.annotation, ClientTLSCertificate
+                    )
+                    param_is_hostname = self._param_is_of_type(
+                        param.annotation, Hostname
                     )
 
                     if param_is_user_input or param_is_sensitive_user_input:
@@ -109,6 +119,14 @@ class Router:
                             )
                             return ClientCertificateResponse(error_msg=error_msg)
 
+                    elif (
+                        param_is_hostname
+                        and "hostname" in kwargs
+                        and type(kwargs["hostname"]) == str
+                    ):
+                        # Handle hostname (which is always present in the kwargs)
+                        arguments[param.name] = Hostname(name=kwargs["hostname"])
+
                 return func(**arguments)
 
             self.registry[route.strip("/*")] = wrapper
@@ -124,7 +142,7 @@ class Router:
 
         Args:
             route: The path that the user must request to access this resource. When the 'path' argument is a directory, this route will act as a prefix.
-            path: The path to the file or directory (relative to this file) which should be served to the user.
+            path: The path to the file or directory which should be served to the user.
             mimetype: When specified, this mimetype will be sent for all files served by this route. When unspecified, will try to guess the mimetype based on the file extension. If the mimetype cannot be guessed, it will fallback to text/gemini.
         """
         resolved_path = pathlib.Path(path).resolve()
@@ -171,7 +189,7 @@ class Router:
 
             self.registry[route.strip("/*") + "/*"] = return_static_file_from_dir
 
-        else:
+        elif resolved_path.is_file():
 
             def return_static_file(*args: tuple, **kwargs: dict) -> SuccessResponse:
                 with open(resolved_path, "r") as f:
@@ -183,6 +201,12 @@ class Router:
                     )
 
             self.registry[route.strip("/*")] = return_static_file
+
+        else:
+            get_logger().error(
+                f"Could not register static route '{route}': file or directory '{resolved_path}' not found"
+            )
+            sys.exit(1)
 
     @classmethod
     def _param_is_of_type(cls, annotation: typing.Any, match_class: type):

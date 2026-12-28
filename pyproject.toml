@@ -1,6 +1,6 @@
 [project]
 name = "gemini-serpens"
-version = "1.0.2"
+version = "1.1.0"
 description = "A Python framework to create dynamic Gemini applications, inspired by FastAPI."
 readme = "README.md"
 authors = [
@@ -15,3 +15,6 @@ build-backend = "uv_build"
 
 [project.scripts]
 generate-certificate = "gemini_serpens.generate_certificate:main"
+
+[tool.pyright]
+extraPaths = ["example"]
