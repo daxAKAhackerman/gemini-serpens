@@ -6,6 +6,8 @@ from gemini_serpens.response import SuccessResponse
 router = Router()
 
 
+# This is an endpoint like any other, but the way that it will be mounted on the router
+# in main.py will differ to make it available only when requested through the hostname "127.0.0.1"
 # To access the hostname that was requested, simply add an argument that is typed with "Hostname"
 @router.add("vhost")
 def other(hostname: Hostname):
