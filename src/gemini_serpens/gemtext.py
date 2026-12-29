@@ -29,6 +29,15 @@ class Gemtext:
         self._text.append(text)
         return self
 
+    def add_blank_line(self) -> Self:
+        """Adds a blank text line to the gemtext. Shorthand for add_text(text=\"\")
+
+        Returns:
+            The gemtext instance.
+        """
+        self._text.append("")
+        return self
+
     def add_link(self, url: str, label: str | None = None) -> Self:
         """Adds a link line to the gemtext.
 
@@ -103,14 +112,30 @@ class Gemtext:
         self._text.append(pre_formatted_text)
         return self
 
-    def render(self, number_of_newlines: int = 2) -> str:
+    def render(self, number_of_newlines: int = 2, smart_render: bool = True) -> str:
         """Renders the gemtext to string to be used in a success response.
 
         Args:
             number_of_newlines: How many newlines should separate each gemtext element that was added. Defaults to two.
+            smart_render: When true, will group link lines together instead of respecting the number_of_newlines argument. Defaults to True.
 
         Returns:
             The gemtext as a string.
         """
+        text = self._text
+
+        if smart_render is True:
+            temp_text: list[str] = []
+            for i, line in enumerate(self._text):
+                if (
+                    line.startswith("=>")
+                    and i > 0
+                    and self._text[i - 1].startswith("=>")
+                ):
+                    temp_text[-1] += "\r\n" + line
+                else:
+                    temp_text.append(line)
+            text = temp_text
+
         newlines = "\r\n" * max(1, number_of_newlines)
-        return newlines.join(self._text)
+        return newlines.join(text)
