@@ -138,7 +138,7 @@ class SerpensServer:
                 self.registry.vhosts[vhost].routes[route] = func
 
     def register_tasks(self, task_registry: TaskRegistry) -> None:
-        """Register a group of tasks on the server so that they can be invoked using the 'dispatch' method from the WorkerManager class.
+        """Registers a group of tasks on the server so that they can be invoked using the 'dispatch' method from the WorkerManager class.
 
         Args:
             task_registry: The task registry that contains the tasks that will be added to the server.

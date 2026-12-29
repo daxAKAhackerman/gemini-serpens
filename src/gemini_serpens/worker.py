@@ -29,7 +29,7 @@ class TaskRegistry:
     def register_task(
         self, name: str
     ) -> Callable[[Callable[..., None]], Callable[..., None]]:
-        """Adds a task to the task registry
+        """Adds a task to the task registry.
 
         Args:
             name: The name of the task to be used to invoke it.
