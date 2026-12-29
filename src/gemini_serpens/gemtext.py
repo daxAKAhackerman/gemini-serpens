@@ -122,7 +122,7 @@ class Gemtext:
         Returns:
             The gemtext as a string.
         """
-        text = self._text.copy()
+        text = self._text
 
         if smart_render is True:
             temp_text: list[str] = []
@@ -135,7 +135,7 @@ class Gemtext:
                     temp_text[-1] += "\r\n" + line
                 else:
                     temp_text.append(line)
-            text = temp_text.copy()
+            text = temp_text
 
         newlines = "\r\n" * max(1, number_of_newlines)
         return newlines.join(text)
