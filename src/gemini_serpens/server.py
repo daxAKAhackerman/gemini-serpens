@@ -64,6 +64,8 @@ class SerpensServer:
             certificate_path: The path to the server certificate file. Defaults to 'serpens.crt'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
             key_path: The path to the server key file. Defaults to 'serpens.key'. This can be generated with the 'generate-certificate' utility packaged with Serpens.
             log_level: By default, will only log warnings and general information (INFO). Set to DEBUG to log a line for each request received.
+            worker_count: The number of worker threads to start, if any tasks are registered. Defaults to 1.
+            worker_polling_rate: The number of seconds that worker threads will sleep when there is no task in the queue. Defaults to 1.
         """
 
         set_log_level(log_level)
@@ -136,7 +138,12 @@ class SerpensServer:
                 self.registry.vhosts[vhost].routes[route] = func
 
     def register_tasks(self, task_registry: TaskRegistry) -> None:
-        self.worker_manager.registry.update(task_registry.registry)
+        """Register a group of tasks on the server so that they can be invoked using the 'dispatch' method from the WorkerManager class.
+
+        Args:
+            task_registry: The task registry that contains the tasks that will be added to the server.
+        """
+        self.worker_manager._registry.update(task_registry._registry)
 
     def run(self) -> None:
         """Starts the Gemini server."""
@@ -158,7 +165,7 @@ class SerpensServer:
 
         tls_sock = SSL.Connection(self.context, bindsocket)
         try:
-            if self.worker_manager and self.worker_manager.registry:
+            if self.worker_manager._registry:
                 self.logger.info(f"Starting {self.worker_count} worker thread(s)...")
                 for _i in range(self.worker_count):
                     t = threading.Thread(
@@ -175,18 +182,18 @@ class SerpensServer:
                     target=self._handle_connection, kwargs={"conn": conn, "addr": addr}
                 ).start()
         except KeyboardInterrupt:
-            self.logger.info(
-                f"Gracefully stopping worker threads, estimated time is {self.worker_polling_rate} second(s). Hit CTRL-C again to force quit..."
-            )
-            for _i in range(len(self.worker_threads)):
-                self.worker_manager.worker_queue.put(block=False, item=STOP_TASK)
-            for t in self.worker_threads:
-                try:
-                    t.join()
-                except KeyboardInterrupt:
-                    break
+            if self.worker_threads:
+                self.logger.info(
+                    f"Gracefully stopping worker threads, estimated time is {self.worker_polling_rate} second(s). Hit CTRL-C again to force quit..."
+                )
+                for _i in range(len(self.worker_threads)):
+                    self.worker_manager._worker_queue.put(block=False, item=STOP_TASK)
+                for t in self.worker_threads:
+                    try:
+                        t.join()
+                    except KeyboardInterrupt:
+                        break
             self.logger.info("Exiting...")
-
         finally:
             try:
                 tls_sock.shutdown()

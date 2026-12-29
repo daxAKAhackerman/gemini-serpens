@@ -18,8 +18,6 @@ serpens_server = SerpensServer(
     key_path="example.key",
     ip="0.0.0.0",
     log_level=logging.DEBUG,
-    worker_count=2,
-    worker_polling_rate=5,
 )
 
 # Then create your routers and endpoints
