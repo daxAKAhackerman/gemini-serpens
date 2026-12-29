@@ -144,12 +144,14 @@ def robots():
 # Serpens includes a simple gemtext generator
 # Text elements will be joined with two newlines by default
 # You can change the number of newlines when calling the render method yourself instead of directly
-# passing the Gemtext object to the body of the success response
+# passing the Gemtext object to the body of the success respons. This also allows you to turn off
+# smart render, which when left enabled will group link lines together.
 @router.add("gemtext-generator")
 def gemtext_generator():
     gemtext = (
         Gemtext()
         .add_heading(level=HeadingLevel.HEADING, text="My awesome Gemini page")
+        .add_blank_line()
         .add_text(text="Yeah so this is text.")
         .add_link(url="gemini://geminiprotocol.net", label="Here's a link to the doc")
         .add_list(items=["lists", "are", "pretty", "nifty"])
@@ -167,7 +169,9 @@ def gemtext_generator():
             alt_text="Is this a Tamagonion?",
         )
     )
-    return SuccessResponse(body=gemtext.render(number_of_newlines=1))
+    return SuccessResponse(
+        body=gemtext.render(number_of_newlines=1, smart_render=False)
+    )
 
 
 # You can also create gemsub pages dynamically
