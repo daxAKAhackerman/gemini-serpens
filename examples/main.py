@@ -1,6 +1,8 @@
 import logging
 
 from endpoints.example_endpoints import router as example_router
+from endpoints.example_tasks import router as tasks_router
+from endpoints.example_tasks import task_registry
 from endpoints.example_vhost import router as vhost_router
 
 from gemini_serpens import SerpensServer
@@ -14,6 +16,8 @@ serpens_server = SerpensServer(
     key_path="example.key",
     ip="0.0.0.0",
     log_level=logging.DEBUG,
+    worker_count=2,
+    worker_polling_rate=10,
 )
 
 # Then create your routers and endpoints
@@ -24,6 +28,7 @@ serpens_server = SerpensServer(
 # to a common path prefix (like mounting all administrative endpoints to "admin/...")
 
 serpens_server.mount(router=example_router)
+serpens_server.mount(router=tasks_router)
 
 # If you want to serve different content based on the hostname that was requested (virtual hosting),
 # add the vhost with "add_vhost". Then, mount a router on it.
@@ -31,6 +36,8 @@ serpens_server.mount(router=example_router)
 # "127.0.0.1", not through any other such as "localhost".
 serpens_server.add_vhost("127.0.0.1")
 serpens_server.mount(router=vhost_router, vhost="127.0.0.1")
+
+serpens_server.register_tasks(task_registry=task_registry)
 
 # Run the server!
 serpens_server.run()

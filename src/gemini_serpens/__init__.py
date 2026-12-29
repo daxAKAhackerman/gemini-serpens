@@ -4,3 +4,4 @@ __version__ = "1.1.0"
 
 from .route import Router as Router
 from .server import SerpensServer as SerpensServer
+from .worker import WorkerManager as WorkerManager

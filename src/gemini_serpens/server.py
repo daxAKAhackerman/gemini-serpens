@@ -21,6 +21,7 @@ from gemini_serpens.response import (
     Response,
 )
 from gemini_serpens.route import Router
+from gemini_serpens.worker import STOP_TASK, TaskRegistry, WorkerManager
 
 
 @dataclass
@@ -40,6 +41,10 @@ class SerpensServer:
     ip: str
     port: int
     logger: Logger
+    worker_manager: WorkerManager
+    worker_count: int
+    worker_polling_rate: int
+    worker_threads: list[threading.Thread]
 
     def __init__(
         self,
@@ -48,6 +53,8 @@ class SerpensServer:
         certificate_path: str = "serpens.crt",
         key_path: str = "serpens.key",
         log_level: int = logging.INFO,
+        worker_count: int = 1,
+        worker_polling_rate: int = 1,
     ) -> None:
         """Used to serve a Gemini application. The Serpens server holds all routes and function that will be used to send content to the user.
 
@@ -82,6 +89,10 @@ class SerpensServer:
         self.context.set_min_proto_version(SSL.TLS1_3_VERSION)
         self.registry = Registry()
         self.registry.vhosts["*"] = VirtualHost()
+        self.worker_manager = WorkerManager()
+        self.worker_count = worker_count
+        self.worker_polling_rate = worker_polling_rate
+        self.worker_threads = []
 
     @staticmethod
     def _callback_func(
@@ -124,6 +135,9 @@ class SerpensServer:
             else:
                 self.registry.vhosts[vhost].routes[route] = func
 
+    def register_tasks(self, task_registry: TaskRegistry) -> None:
+        self.worker_manager.registry.update(task_registry.registry)
+
     def run(self) -> None:
         """Starts the Gemini server."""
         self.logger.info(f"Starting Serpens server on {self.ip}:{self.port}...")
@@ -144,6 +158,16 @@ class SerpensServer:
 
         tls_sock = SSL.Connection(self.context, bindsocket)
         try:
+            if self.worker_manager and self.worker_manager.registry:
+                self.logger.info(f"Starting {self.worker_count} worker thread(s)...")
+                for _i in range(self.worker_count):
+                    t = threading.Thread(
+                        target=self.worker_manager._run,
+                        daemon=True,
+                        kwargs={"poll_interval": self.worker_polling_rate},
+                    )
+                    self.worker_threads.append(t)
+                    t.start()
             self.logger.info("Serpens server is ready to accept connections!")
             while True:
                 conn, addr = tls_sock.accept()
@@ -151,7 +175,18 @@ class SerpensServer:
                     target=self._handle_connection, kwargs={"conn": conn, "addr": addr}
                 ).start()
         except KeyboardInterrupt:
+            self.logger.info(
+                f"Gracefully stopping worker threads, estimated time is {self.worker_polling_rate} second(s). Hit CTRL-C again to force quit..."
+            )
+            for _i in range(len(self.worker_threads)):
+                self.worker_manager.worker_queue.put(block=False, item=STOP_TASK)
+            for t in self.worker_threads:
+                try:
+                    t.join()
+                except KeyboardInterrupt:
+                    break
             self.logger.info("Exiting...")
+
         finally:
             try:
                 tls_sock.shutdown()
