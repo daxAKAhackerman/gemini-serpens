@@ -10,6 +10,7 @@ A Python framework to create dynamic [Gemini](https://geminiprotocol.net/) appli
 - Support for virtual hosting allowing to serve different apps based on the requested hostname
 - Simple handling of client TLS certificates and user input using function arguments and typing
 - Support for serving static files and directories
+- Support for parametrized paths
 - Worker threads to run asynchronous tasks
 - Permanent failure responses can be returned to the user by raising exceptions
 - Classes to easily generate main content (e.g. gemtext and mimetypes) and companion specs content (robots.txt and gemsub)
@@ -88,6 +89,7 @@ Then, enable it at boot with `sudo systemctl daemon-reload && sudo systemctl ena
 
 - [X] Virtual hosting support
 - [X] Worker threads to execute async tasks
+- [X] Path parameters
 - [ ] IPv6 support
 - [ ] Allow setting a maximum number of threads
 - [ ] Configurable rate limiting

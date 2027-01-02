@@ -68,3 +68,11 @@ class Hostname:
     """
 
     name: str
+
+
+@dataclass
+class UrlPath:
+    path: str
+
+
+PathParameters = dict[str, str]

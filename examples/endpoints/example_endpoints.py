@@ -5,7 +5,13 @@ from gemini_serpens import Router
 from gemini_serpens.gemsub import Gemsub, GemsubEntry
 from gemini_serpens.gemtext import Gemtext, HeadingLevel
 from gemini_serpens.mimetype import Mimetype
-from gemini_serpens.request import ClientTLSCertificate, SensitiveUserInput, UserInput
+from gemini_serpens.request import (
+    ClientTLSCertificate,
+    PathParameters,
+    SensitiveUserInput,
+    UrlPath,
+    UserInput,
+)
 from gemini_serpens.response import (
     GeminiException,
     InputResponse,
@@ -195,3 +201,16 @@ def gemsub():
         title="My gemlog", subtitle="Hey, that's pretty good", entries=gemsub_entries
     )
     return SuccessResponse(body=gemsub)
+
+
+# A router path can be parametrized using curly braces
+# Parameters can then be retreived in an argument typed with PathParameters
+# The path itself can be retreived using an argument typed with UrlPath
+@router.add("path/{param1}/subpath/{param2}")
+def path_parameters(path: UrlPath, path_parameters: PathParameters):
+    return SuccessResponse(
+        body=Gemtext()
+        .add_heading(level=HeadingLevel.HEADING, text=f"Path is {path.path}")
+        .add_text(text=f"param1 is {path_parameters['param1']}")
+        .add_text(text=f"param2 is {path_parameters['param2']}")
+    )

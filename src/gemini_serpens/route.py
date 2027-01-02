@@ -1,6 +1,7 @@
 import inspect
 import mimetypes
 import pathlib
+import re
 import sys
 import typing
 from collections.abc import Callable
@@ -9,18 +10,19 @@ from functools import wraps
 from cryptography.x509 import Certificate
 
 from gemini_serpens.logging import get_logger
+from gemini_serpens.mimetype import DEFAULT_MIMETYPE, Mimetype
 from gemini_serpens.request import (
     ClientTLSCertificate,
     Hostname,
+    PathParameters,
     SensitiveUserInput,
+    UrlPath,
     UserInput,
 )
 from gemini_serpens.response import (
-    DEFAULT_MIMETYPE,
     ClientCertificateResponse,
     InputResponse,
     InputStatusCode,
-    Mimetype,
     PermanentFailureResponse,
     PermanentFailureStatusCode,
     Response,
@@ -62,6 +64,12 @@ class Router:
                     )
                     param_is_hostname = self._param_is_of_type(
                         param.annotation, Hostname
+                    )
+                    param_is_url_path = self._param_is_of_type(
+                        param.annotation, UrlPath
+                    )
+                    param_is_path_parameters = self._param_is_of_type(
+                        param.annotation, PathParameters
                     )
 
                     if param_is_user_input or param_is_sensitive_user_input:
@@ -120,12 +128,30 @@ class Router:
                             return ClientCertificateResponse(error_msg=error_msg)
 
                     elif (
+                        param_is_path_parameters
+                        and "regex" in kwargs
+                        and type(kwargs["regex"]) == re.Pattern
+                        and "path" in kwargs
+                        and type(kwargs["path"]) == str
+                    ):
+                        # Handle path parameters
+                        re_match = re.match(kwargs["regex"], kwargs["path"])
+                        if re_match:
+                            arguments[param.name] = re_match.groupdict()
+                    elif (
                         param_is_hostname
                         and "hostname" in kwargs
                         and type(kwargs["hostname"]) == str
                     ):
                         # Handle hostname (which is always present in the kwargs)
                         arguments[param.name] = Hostname(name=kwargs["hostname"])
+                    elif (
+                        param_is_url_path
+                        and "path" in kwargs
+                        and type(kwargs["path"]) == str
+                    ):
+                        # Handle path (which is always present in the kwargs)
+                        arguments[param.name] = UrlPath(path=kwargs["path"])
 
                 return func(**arguments)
 

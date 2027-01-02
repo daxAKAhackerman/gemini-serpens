@@ -1,5 +1,6 @@
 import logging
 import pathlib
+import re
 import socket
 import sys
 import threading
@@ -28,6 +29,7 @@ from gemini_serpens.worker import STOP_TASK, TaskRegistry, WorkerManager
 class VirtualHost:
     routes: dict[str, Callable[..., Response]] = field(default_factory=dict)
     directory_routes: set[str] = field(default_factory=set)
+    parametrized_routes: dict[str, re.Pattern] = field(default_factory=dict)
 
 
 @dataclass
@@ -153,6 +155,13 @@ class SerpensServer:
             self.registry.vhosts[vhost].directory_routes = {
                 i for i in self.registry.vhosts[vhost].routes if i.endswith("/*")
             }
+            for route in self.registry.vhosts[vhost].routes:
+                if re.search(r"{[\w-]+?}", route):
+                    raw_regex = re.sub(r"{([\w-]+?)}", r"(?P<\1>[\\w-]+)", route)
+                    raw_regex = f"^{raw_regex}$"
+                    self.registry.vhosts[vhost].parametrized_routes[route] = re.compile(
+                        raw_regex
+                    )
 
         bindsocket = socket.socket()
         bindsocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -265,7 +274,7 @@ class SerpensServer:
             else:
                 vhost = "*"
 
-            arguments: dict[str, Any] = {"hostname": url.hostname}
+            arguments: dict[str, Any] = {"hostname": url.hostname, "path": path}
             if url.query:
                 arguments["user_input"] = url.query
             if client_tls_cert is not None:
@@ -303,6 +312,15 @@ class SerpensServer:
                     response = self.registry.vhosts[vhost].routes[path](**arguments)
                 except GeminiException as e:
                     response = e.response
+            elif parametrized_route := self._path_in_parametrized_route(path, vhost):
+                response = self.registry.vhosts[vhost].routes[parametrized_route](
+                    **{
+                        "regex": self.registry.vhosts[vhost].parametrized_routes[
+                            parametrized_route
+                        ],
+                        **arguments,
+                    }
+                )
             elif directory_route := self._path_in_directory_route(path, vhost):
                 response = self.registry.vhosts[vhost].routes[directory_route](
                     path=path.replace(directory_route.rstrip("/*"), "").lstrip("/")
@@ -334,6 +352,13 @@ class SerpensServer:
         for directory_route in self.registry.vhosts[vhost].directory_routes:
             if path.startswith(directory_route.rstrip("/*")):
                 return directory_route
+
+    def _path_in_parametrized_route(self, path: str, vhost: str) -> str | None:
+        for route_str, route_pat in self.registry.vhosts[
+            vhost
+        ].parametrized_routes.items():
+            if re.match(route_pat, path):
+                return route_str
 
     def add_vhost(self, hostname: str) -> None:
         """Add a new virtual host on this server. This needs to be called before mounting a router on a specific virtual host (except the default virtual host).
