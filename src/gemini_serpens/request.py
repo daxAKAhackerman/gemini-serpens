@@ -72,7 +72,21 @@ class Hostname:
 
 @dataclass
 class UrlPath:
+    """Represents the path portion of the Gemini URL present in the request.
+
+    Attributes:
+        path: The path.
+    """
+
     path: str
 
 
-PathParameters = dict[str, str]
+@dataclass
+class PathParameters:
+    """Contains all path parameters, keyed by the content of the curly braces.
+
+    Attributes:
+        params: A dictionnary containing the path parameters.
+    """
+
+    params: dict[str, str]

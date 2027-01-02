@@ -137,7 +137,9 @@ class Router:
                         # Handle path parameters
                         re_match = re.match(kwargs["regex"], kwargs["path"])
                         if re_match:
-                            arguments[param.name] = re_match.groupdict()
+                            arguments[param.name] = PathParameters(
+                                params=re_match.groupdict()
+                            )
                     elif (
                         param_is_hostname
                         and "hostname" in kwargs

@@ -211,6 +211,6 @@ def path_parameters(path: UrlPath, path_parameters: PathParameters):
     return SuccessResponse(
         body=Gemtext()
         .add_heading(level=HeadingLevel.HEADING, text=f"Path is {path.path}")
-        .add_text(text=f"param1 is {path_parameters['param1']}")
-        .add_text(text=f"param2 is {path_parameters['param2']}")
+        .add_text(text=f"param1 is {path_parameters.params['param1']}")
+        .add_text(text=f"param2 is {path_parameters.params['param2']}")
     )
